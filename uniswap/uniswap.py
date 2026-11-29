@@ -401,7 +401,7 @@ class Uniswap:
             else:
                 sqrtPriceLimitX96 = 0
                 price = self.quoter.functions.quoteExactInputSingle(
-                    token0, token1, fee, qty, sqrtPriceLimitX96
+                    (token0, token1, fee, qty, sqrtPriceLimitX96)
                 ).call()[0]
         else:
             raise ValueError("function not supported for this version of Uniswap")
@@ -513,7 +513,7 @@ class Uniswap:
             else:
                 sqrtPriceLimitX96 = 0
                 price = self.quoter.functions.quoteExactOutputSingle(
-                    token0, token1, fee, qty, sqrtPriceLimitX96
+                    (token0, token1, fee, qty, sqrtPriceLimitX96)
                 ).call()[0]
         else:
             raise ValueError  # pragma: no cover

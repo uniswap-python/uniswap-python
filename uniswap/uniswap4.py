@@ -2140,7 +2140,7 @@ class Uniswap4:
                 _addr_to_str(self.address),
                 qty,
                 min_tokens_bought,
-                route_legacy,
+                _route_legacy,
                 True,
                 min_hop_price_x_36,
             ]
