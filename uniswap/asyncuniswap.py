@@ -418,7 +418,7 @@ class AsyncUniswap:
                 sqrtPriceLimitX96 = 0
                 price = (
                     await self.quoter.functions.quoteExactInputSingle(
-                        (token0, token1, fee, qty, sqrtPriceLimitX96)
+                        (token0, token1, qty, fee, sqrtPriceLimitX96)
                     ).call()
                 )[0]
         else:
@@ -541,7 +541,7 @@ class AsyncUniswap:
                 sqrtPriceLimitX96 = 0
                 price = (
                     await self.quoter.functions.quoteExactOutputSingle(
-                        (token0, token1, fee, qty, sqrtPriceLimitX96)
+                        (token0, token1, qty, fee, sqrtPriceLimitX96)
                     ).call()
                 )[0]
         else:
