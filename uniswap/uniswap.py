@@ -30,8 +30,13 @@ from .constants import (
     WETH9_ADDRESS,
     _factory_contract_addresses_v1,
     _factory_contract_addresses_v2,
+    _factory_contract_addresses_v3,
+    _multicall2_contract_addresses_v3,
     _netid_to_name,
+    _positionManager_contract_addresses_v3,
+    _quoter_contract_addresses_v3,
     _router_contract_addresses_v2,
+    _router_contract_addresses_v3,
     _tick_bitmap_range,
     _tick_spacing,
 )
@@ -171,40 +176,44 @@ class Uniswap:
         elif self.version == 3:
             # https://github.com/Uniswap/uniswap-v3-periphery/blob/main/deploys.md
             factory_contract_address = _str_to_addr(
-                "0x1F98431c8aD98523631AE4a59f267346ea31F984"
+                _factory_contract_addresses_v3[self.netname]
             )
             self.factory_contract = _load_contract(
                 self.w3, abi_name="uniswap-v3/factory", address=factory_contract_address
             )
-            quoter_addr = _str_to_addr("0xb27308f9F90D607463bb33eA1BeBb41C27CE5AB6")
+            quoter_addr = _str_to_addr(_quoter_contract_addresses_v3[self.netname])
             self.router_address = _str_to_addr(
-                "0xE592427A0AEce92De3Edee1F18E0157C05861564"
+                _router_contract_addresses_v3[self.netname]
             )
             self.quoter = _load_contract(
                 self.w3, abi_name="uniswap-v3/quoter", address=quoter_addr
             )
-            self.router = _load_contract(
-                self.w3, abi_name="uniswap-v3/router", address=self.router_address
-            )
-            self.positionManager_addr = _str_to_addr(
-                "0xC36442b4a4522E871399CD717aBDD847Ab11FE88"
-            )
-            self.nonFungiblePositionManager = _load_contract(
-                self.w3,
-                abi_name="uniswap-v3/nonFungiblePositionManager",
-                address=self.positionManager_addr,
-            )
-            if self.netname == "arbitrum":
-                multicall2_addr = _str_to_addr(
-                    "0x50075F151ABC5B6B448b1272A0a1cFb5CFA25828"
+            if not is_same_address(self.router_address, ETH_ADDRESS):
+                self.router = _load_contract(
+                    self.w3, abi_name="uniswap-v3/router", address=self.router_address
                 )
             else:
-                multicall2_addr = _str_to_addr(
-                    "0x5BA1e12693Dc8F9c48aAD8770482f4739bEeD696"
-                )
-            self.multicall2 = _load_contract(
-                self.w3, abi_name="uniswap-v3/multicall", address=multicall2_addr
+                logger.warning("Failed to load router contract; quoting only")
+            self.positionManager_addr = _str_to_addr(
+                _positionManager_contract_addresses_v3[self.netname]
             )
+            if not is_same_address(self.positionManager_addr, ETH_ADDRESS):
+                self.nonFungiblePositionManager = _load_contract(
+                    self.w3,
+                    abi_name="uniswap-v3/nonFungiblePositionManager",
+                    address=self.positionManager_addr,
+                )
+            else:
+                logger.warning("Failed to load PositionManager contract; quoting only")
+            multicall2_addr = _str_to_addr(
+                _multicall2_contract_addresses_v3[self.netname]
+            )
+            if not is_same_address(multicall2_addr, ETH_ADDRESS):
+                self.multicall2 = _load_contract(
+                    self.w3, abi_name="uniswap-v3/multicall", address=multicall2_addr
+                )
+            else:
+                logger.warning("Failed to load Multicall2 contract; quoting only")
         else:
             raise ValueError(
                 f"Invalid version '{self.version}', only 1, 2 or 3 supported"
@@ -226,6 +235,18 @@ class Uniswap:
     ) -> int:
         """Given `qty` amount of the input `token0`, returns the maximum output amount of output `token1`."""
         fee = validate_fee_tier(fee=fee, version=self.version)
+
+        if route:
+            if is_same_address(token0, ETH_ADDRESS) and not (
+                is_same_address(route[0], self.get_weth_address())
+            ):
+                raise ValueError("route[0] must be wrapped ETH when input_token is ETH")
+            if is_same_address(token1, ETH_ADDRESS) and not (
+                is_same_address(route[-1], self.get_weth_address())
+            ):
+                raise ValueError(
+                    "route[-1] must be wrapped ETH when output_token is ETH"
+                )
 
         if is_same_address(token0, ETH_ADDRESS) and self.version == 2:
             return self._get_eth_token_input_price(token1, Wei(qty), fee, route, fees)
@@ -252,6 +273,17 @@ class Uniswap:
         """Returns the minimum amount of `token0` required to buy `qty` amount of `token1`."""
         fee = validate_fee_tier(fee=fee, version=self.version)
 
+        if route:
+            if is_same_address(token0, ETH_ADDRESS) and not (
+                is_same_address(route[0], self.get_weth_address())
+            ):
+                raise ValueError("route[0] must be wrapped ETH when input_token is ETH")
+            if is_same_address(token1, ETH_ADDRESS) and not (
+                is_same_address(route[-1], self.get_weth_address())
+            ):
+                raise ValueError(
+                    "route[-1] must be wrapped ETH when output_token is ETH"
+                )
         if is_same_address(token0, ETH_ADDRESS) and self.version == 2:
             return self._get_eth_token_output_price(token1, qty, fee, route, fees)
         elif is_same_address(token1, ETH_ADDRESS) and self.version == 2:
@@ -288,7 +320,7 @@ class Uniswap:
                 encoded_v3_path = encode_v3_path(route, fees)
                 price = self.quoter.functions.quoteExactInput(
                     encoded_v3_path, qty
-                ).call()
+                ).call()[0]
             else:
                 price = self._get_token_token_input_price(
                     self.get_weth_address(), token, qty, fee=fee
@@ -320,7 +352,7 @@ class Uniswap:
                 encoded_v3_path = encode_v3_path(route, fees)
                 price = self.quoter.functions.quoteExactInput(
                     encoded_v3_path, qty
-                ).call()
+                ).call()[0]
             else:
                 price = self._get_token_token_input_price(
                     token, self.get_weth_address(), qty, fee=fee
@@ -365,12 +397,12 @@ class Uniswap:
                 encoded_v3_path = encode_v3_path(route, fees)
                 price = self.quoter.functions.quoteExactInput(
                     encoded_v3_path, qty
-                ).call()
+                ).call()[0]
             else:
                 sqrtPriceLimitX96 = 0
                 price = self.quoter.functions.quoteExactInputSingle(
                     token0, token1, fee, qty, sqrtPriceLimitX96
-                ).call()
+                ).call()[0]
         else:
             raise ValueError("function not supported for this version of Uniswap")
         return price
@@ -399,7 +431,7 @@ class Uniswap:
                 encoded_v3_path = encode_v3_path(route, fees, is_exact_out=True)
                 price = self.quoter.functions.quoteExactOutput(
                     encoded_v3_path, qty
-                ).call()
+                ).call()[0]
             else:
                 price = Wei(
                     self._get_token_token_output_price(
@@ -434,7 +466,7 @@ class Uniswap:
                 encoded_v3_path = encode_v3_path(route, fees, is_exact_out=True)
                 price = self.quoter.functions.quoteExactOutput(
                     encoded_v3_path, qty
-                ).call()
+                ).call()[0]
             else:
                 price = self._get_token_token_output_price(
                     token, self.get_weth_address(), qty, fee=fee
@@ -477,12 +509,12 @@ class Uniswap:
                 encoded_v3_path = encode_v3_path(route, fees, is_exact_out=True)
                 price = self.quoter.functions.quoteExactOutput(
                     encoded_v3_path, qty
-                ).call()
+                ).call()[0]
             else:
                 sqrtPriceLimitX96 = 0
                 price = self.quoter.functions.quoteExactOutputSingle(
                     token0, token1, fee, qty, sqrtPriceLimitX96
-                ).call()
+                ).call()[0]
         else:
             raise ValueError  # pragma: no cover
         return price
@@ -520,6 +552,18 @@ class Uniswap:
             raise ValueError(
                 "V3 custom routes require both 'route' and 'fees' parameters"
             )
+
+        if route:
+            if is_same_address(input_token, ETH_ADDRESS) and not (
+                is_same_address(route[0], self.get_weth_address())
+            ):
+                raise ValueError("route[0] must be wrapped ETH when input_token is ETH")
+            if is_same_address(output_token, ETH_ADDRESS) and not (
+                is_same_address(route[-1], self.get_weth_address())
+            ):
+                raise ValueError(
+                    "route[-1] must be wrapped ETH when output_token is ETH"
+                )
 
         if input_token == ETH_ADDRESS:
             return self._eth_to_token_swap_input(
@@ -583,6 +627,18 @@ class Uniswap:
 
         if self.version != 3 and fees:
             fees = None
+
+        if route:
+            if is_same_address(input_token, ETH_ADDRESS) and not (
+                is_same_address(route[0], self.get_weth_address())
+            ):
+                raise ValueError("route[0] must be wrapped ETH when input_token is ETH")
+            if is_same_address(output_token, ETH_ADDRESS) and not (
+                is_same_address(route[-1], self.get_weth_address())
+            ):
+                raise ValueError(
+                    "route[-1] must be wrapped ETH when output_token is ETH"
+                )
 
         if input_token == ETH_ADDRESS:
             balance = self.get_eth_balance()

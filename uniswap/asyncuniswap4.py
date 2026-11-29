@@ -2166,7 +2166,7 @@ class AsyncUniswap4:
         if len(route_legacy) < 2:
             raise ValueError("route_legacy must have at least 2 elements")
 
-        _route_legacy = route_legacy
+        _route_legacy = route_legacy.copy()
         command_abis = []
         commands_codes = []
         params_abis = []
@@ -2174,9 +2174,7 @@ class AsyncUniswap4:
 
         # wrapping native token if input is native token
         if is_same_address(input_token, ETH_ADDRESS):
-            _route_legacy[
-                0
-            ] = await self.position_descriptor_get_wrapped_native_address()
+            _route_legacy[0] = await self.position_manager_get_weth9()
             command_abis.append("uint8")
             commands_codes.append(universal_router_commands["WRAP_ETH"])
             params_abis.append(["address", "uint256"])
@@ -2184,9 +2182,7 @@ class AsyncUniswap4:
 
         # fixing the last element of the route if output is native token
         if is_same_address(output_token, ETH_ADDRESS):
-            _route_legacy[
-                -1
-            ] = await self.position_descriptor_get_wrapped_native_address()
+            _route_legacy[-1] = await self.position_manager_get_weth9()
 
         ether_amount: int = 0
 
@@ -2251,13 +2247,11 @@ class AsyncUniswap4:
         commands_codes = []
         params_abis = []
         params_values = []
-        _route_legacy = route_legacy
+        _route_legacy = route_legacy.copy()
 
         # wrapping native token if input is native token
         if is_same_address(input_token, ETH_ADDRESS):
-            _route_legacy[
-                0
-            ] = await self.position_descriptor_get_wrapped_native_address()
+            _route_legacy[0] = await self.position_manager_get_weth9()
             command_abis.append("uint8")
             commands_codes.append(universal_router_commands["WRAP_ETH"])
             params_abis.append(["address", "uint256"])
@@ -2265,9 +2259,7 @@ class AsyncUniswap4:
 
         # fixing the last element of the route if output is native token
         if is_same_address(output_token, ETH_ADDRESS):
-            _route_legacy[
-                -1
-            ] = await self.position_descriptor_get_wrapped_native_address()
+            _route_legacy[-1] = await self.position_manager_get_weth9()
 
         ether_amount: int = 0
 
@@ -2539,7 +2531,7 @@ class AsyncUniswap4:
         if len(route_legacy) < 2:
             raise ValueError("route_legacy must have at least 2 elements")
 
-        _route_legacy = route_legacy
+        _route_legacy = route_legacy.copy()
         command_abis = []
         commands_codes = []
         params_abis = []
@@ -2547,9 +2539,7 @@ class AsyncUniswap4:
 
         # wrapping native token if input is native token
         if is_same_address(input_token, ETH_ADDRESS):
-            _route_legacy[
-                0
-            ] = await self.position_descriptor_get_wrapped_native_address()
+            _route_legacy[0] = await self.position_manager_get_weth9()
             command_abis.append("uint8")
             commands_codes.append(universal_router_commands["WRAP_ETH"])
             params_abis.append(["address", "uint256"])
@@ -2557,9 +2547,7 @@ class AsyncUniswap4:
 
         # fixing the last element of the route if output is native token
         if is_same_address(output_token, ETH_ADDRESS):
-            _route_legacy[
-                -1
-            ] = await self.position_descriptor_get_wrapped_native_address()
+            _route_legacy[-1] = await self.position_manager_get_weth9()
 
         ether_amount: int = 0
 
@@ -2635,13 +2623,11 @@ class AsyncUniswap4:
         commands_codes = []
         params_abis = []
         params_values = []
-        _route_legacy = route_legacy
+        _route_legacy = route_legacy.copy()
 
         # wrapping native token if input is native token
         if is_same_address(input_token, ETH_ADDRESS):
-            _route_legacy[
-                0
-            ] = await self.position_descriptor_get_wrapped_native_address()
+            _route_legacy[0] = await self.position_manager_get_weth9()
             command_abis.append("uint8")
             commands_codes.append(universal_router_commands["WRAP_ETH"])
             params_abis.append(["address", "uint256"])
@@ -2649,9 +2635,7 @@ class AsyncUniswap4:
 
         # fixing the last element of the route if output is native token
         if is_same_address(output_token, ETH_ADDRESS):
-            _route_legacy[
-                -1
-            ] = await self.position_descriptor_get_wrapped_native_address()
+            _route_legacy[-1] = await self.position_manager_get_weth9()
 
         ether_amount: int = 0
 
