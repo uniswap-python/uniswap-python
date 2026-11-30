@@ -738,6 +738,7 @@ class TestAsyncUniswap:
                 tokens["ETH"],
                 tokens["DAI"],
                 qty,
+                fee=FeeTier.TIER_3000,
                 route=[tokens["USDC"], tokens["WETH"], tokens["DAI"]],
                 fees=[FeeTier.TIER_3000, FeeTier.TIER_3000],
             )

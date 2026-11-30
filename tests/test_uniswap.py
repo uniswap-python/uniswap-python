@@ -524,7 +524,7 @@ class TestUniswap:
             (
                 "ETH",
                 "DAI",
-                ONE_ETH,
+                ONE_ETH // 100,
                 None,
                 ["WETH", "USDC", "DAI"],
                 [FeeTier.TIER_3000, FeeTier.TIER_3000],
@@ -699,6 +699,7 @@ class TestUniswap:
                 tokens["ETH"],
                 tokens["DAI"],
                 qty,
+                fee=FeeTier.TIER_3000,
                 route=[tokens["USDC"], tokens["WETH"], tokens["DAI"]],
                 fees=[FeeTier.TIER_3000, FeeTier.TIER_3000],
             )
