@@ -747,6 +747,7 @@ class TestUniswap:
                 tokens["ETH"],
                 tokens["DAI"],
                 qty,
+                fee=FeeTier.TIER_3000,
                 route=[tokens["USDC"], tokens["WETH"], tokens["DAI"]],
                 fees=[FeeTier.TIER_3000, FeeTier.TIER_3000],
             )
@@ -757,6 +758,7 @@ class TestUniswap:
                 tokens["ETH"],
                 tokens["DAI"],
                 qty,
+                fee=FeeTier.TIER_3000,
                 route=[tokens["USDC"], tokens["WETH"], tokens["DAI"]],
                 fees=[FeeTier.TIER_3000, FeeTier.TIER_3000],
             )
@@ -768,6 +770,7 @@ class TestUniswap:
                 tokens["DAI"],
                 tokens["ETH"],
                 qty,
+                fee=FeeTier.TIER_3000,
                 route=[tokens["USDC"], tokens["WETH"], tokens["DAI"]],
                 fees=[FeeTier.TIER_3000, FeeTier.TIER_3000],
             )
@@ -779,6 +782,7 @@ class TestUniswap:
                 tokens["DAI"],
                 tokens["ETH"],
                 qty,
+                fee=FeeTier.TIER_3000,
                 route=[tokens["USDC"], tokens["WETH"], tokens["DAI"]],
                 fees=[FeeTier.TIER_3000, FeeTier.TIER_3000],
             )
