@@ -525,6 +525,7 @@ class TestUniswap:
                 None,
                 ["WETH", "USDC", "DAI"],
                 [FeeTier.TIER_3000, FeeTier.TIER_3000],
+                does_not_raise,
             ),
             (
                 "DAI",
@@ -533,6 +534,7 @@ class TestUniswap:
                 None,
                 ["DAI", "USDC", "WETH"],
                 [FeeTier.TIER_3000, FeeTier.TIER_3000],
+                does_not_raise,
             ),
         ],
     )
@@ -616,6 +618,7 @@ class TestUniswap:
                 None,
                 ["WETH", "USDC", "DAI"],
                 [FeeTier.TIER_3000, FeeTier.TIER_3000],
+                does_not_raise,
             ),
             (
                 "DAI",
@@ -624,6 +627,7 @@ class TestUniswap:
                 None,
                 ["DAI", "USDC", "WETH"],
                 [FeeTier.TIER_3000, FeeTier.TIER_3000],
+                does_not_raise,
             ),
         ],
     )
