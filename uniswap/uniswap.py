@@ -1724,7 +1724,7 @@ class Uniswap:
         # strict EVM. use_estimate_gas=True for networks like Arbitrum where 500k
         # is not a safe default.
         if "gas" not in tx_params and not self.use_estimate_gas:
-            tx_params["gas"] = Wei(600_000)
+            tx_params["gas"] = Wei(900_000)
 
         transaction = function.build_transaction(tx_params)
 
