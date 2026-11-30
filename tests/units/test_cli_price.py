@@ -34,7 +34,10 @@ def test_price_normalizes_by_output_token_decimals(
     uni.get_price_input.return_value = raw_price
     monkeypatch.setattr(cli, "Uniswap", lambda *a, **k: uni)
 
-    result = CliRunner().invoke(cli.main, ["price", token_in, token_out])
+    # pin the version: the default comes from UNISWAP_VERSION, and CI also runs with 4
+    result = CliRunner().invoke(
+        cli.main, ["--version", "3", "price", token_in, token_out]
+    )
 
     assert result.exit_code == 0, result.exception
     assert float(result.stdout) == pytest.approx(expected)
