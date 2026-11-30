@@ -220,11 +220,13 @@ class TestAsyncUniswap:
         self, client: AsyncUniswap, tokens, token0, token1, qty, route, fees
     ):
         token0, token1 = tokens[token0], tokens[token1]
-        _route = route.copy()
         if route:
             _route = []
             for item in route:
                 _route.append(tokens[item])
+        else:
+            _route = route
+
         if client.version == 1 and ETH_ADDRESS not in [token0, token1]:
             pytest.skip("Not supported in this version of Uniswap")
         r = await client.get_price_input(
@@ -265,11 +267,13 @@ class TestAsyncUniswap:
         self, client: AsyncUniswap, tokens, token0, token1, qty, route, fees
     ):
         token0, token1 = tokens[token0], tokens[token1]
-        _route = route.copy()
         if route:
             _route = []
             for item in route:
                 _route.append(tokens[item])
+        else:
+            _route = route
+
         if client.version == 1 and ETH_ADDRESS not in [token0, token1]:
             pytest.skip("Not supported in this version of Uniswap")
         r = await client.get_price_output(
@@ -601,11 +605,13 @@ class TestAsyncUniswap:
         with expectation():
             bal_in_before = await client.get_token_balance(input_token)
 
-            _route = route.copy()
             if route:
                 _route = []
                 for item in route:
                     _route.append(tokens[item])
+            else:
+                _route = route
+
             txid = await client.make_trade(
                 input_token,
                 output_token,
@@ -696,11 +702,13 @@ class TestAsyncUniswap:
         with expectation():
             balance_before = await client.get_token_balance(output_token)
 
-            _route = route.copy()
             if route:
                 _route = []
                 for item in route:
                     _route.append(tokens[item])
+            else:
+                _route = route
+
             r = await client.make_trade_output(
                 input_token,
                 output_token,

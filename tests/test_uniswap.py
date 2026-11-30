@@ -212,11 +212,12 @@ class TestUniswap:
         self, client: Uniswap, tokens, token0, token1, qty, route, fees
     ):
         token0, token1 = tokens[token0], tokens[token1]
-        _route = route.copy()
         if route:
             _route = []
             for item in route:
                 _route.append(tokens[item])
+        else:
+            _route = route
 
         if client.version == 1 and ETH_ADDRESS not in [token0, token1]:
             pytest.skip("Not supported in this version of Uniswap")
@@ -259,11 +260,13 @@ class TestUniswap:
         if client.version == 1 and "UNI" in (token0, token1):
             pytest.xfail("Uniswap v1 UNI exchange has no liquidity — InvalidJump")
         token0, token1 = tokens[token0], tokens[token1]
-        _route = route.copy()
         if route:
             _route = []
             for item in route:
                 _route.append(tokens[item])
+        else:
+            _route = route
+
         if client.version == 1 and ETH_ADDRESS not in [token0, token1]:
             pytest.skip("Not supported in this version of Uniswap")
         try:
@@ -567,11 +570,13 @@ class TestUniswap:
             )
         with expectation():
             bal_in_before = client.get_token_balance(input_token)
-            _route = route.copy()
             if route:
                 _route = []
                 for item in route:
                     _route.append(tokens[item])
+            else:
+                _route = route
+
             txid = client.make_trade(
                 input_token,
                 output_token,
@@ -659,11 +664,13 @@ class TestUniswap:
         with expectation():
             balance_before = client.get_token_balance(output_token)
 
-            _route = route.copy()
             if route:
                 _route = []
                 for item in route:
                     _route.append(tokens[item])
+            else:
+                _route = route
+
             r = client.make_trade_output(
                 input_token,
                 output_token,
