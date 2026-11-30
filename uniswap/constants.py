@@ -441,7 +441,7 @@ _position_descriptor_contract_addresses_v4 = {
     "hyperevm": "0xfF0b85caDaC458D5aAcc22755e5107bfE31ED402",
     "elysium": "0x9f92C5297EB3b39E6804b5e03899bC66B6b77348",
     # Testnet addresses
-    "sepolia": "",  # !!! Need deployment
+    "sepolia": ETH_ADDRESS,  # No deployment, loading must be skipped
 }
 
 _position_manager_contract_addresses_v4 = {

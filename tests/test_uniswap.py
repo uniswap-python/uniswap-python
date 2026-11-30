@@ -179,48 +179,97 @@ class TestUniswap:
         r = client.approve(token0)
         assert r
 
+    @pytest.mark.crosschain
     @pytest.mark.parametrize(
-        "token0, token1, qty",
+        "token0, token1, qty, route, fees",
         [
-            ("ETH", "UNI", ONE_ETH),
-            ("UNI", "ETH", ONE_ETH),
-            ("ETH", "DAI", ONE_ETH),
-            ("DAI", "ETH", ONE_ETH),
-            ("ETH", "UNI", 2 * ONE_ETH),
-            ("UNI", "ETH", 2 * ONE_ETH),
-            ("WETH", "DAI", ONE_ETH),
-            ("DAI", "WETH", ONE_ETH),
-            ("DAI", "USDC", ONE_ETH),
+            ("ETH", "UNI", ONE_ETH, None, None),
+            ("UNI", "ETH", ONE_ETH, None, None),
+            ("ETH", "DAI", ONE_ETH, None, None),
+            ("DAI", "ETH", ONE_ETH, None, None),
+            ("ETH", "UNI", 2 * ONE_ETH, None, None),
+            ("UNI", "ETH", 2 * ONE_ETH, None, None),
+            ("WETH", "DAI", ONE_ETH, None, None),
+            ("DAI", "WETH", ONE_ETH, None, None),
+            ("DAI", "USDC", ONE_ETH, None, None),
+            (
+                "WETH",
+                "DAI",
+                ONE_ETH,
+                ["WETH", "USDC", "DAI"],
+                [FeeTier.TIER_3000, FeeTier.TIER_3000],
+            ),
+            (
+                "DAI",
+                "WETH",
+                ONE_ETH,
+                ["DAI", "USDC", "WETH"],
+                [FeeTier.TIER_3000, FeeTier.TIER_3000],
+            ),
         ],
     )
-    def test_get_price_input(self, client: Uniswap, tokens, token0, token1, qty):
+    def test_get_price_input(
+        self, client: Uniswap, tokens, token0, token1, qty, route, fees
+    ):
         token0, token1 = tokens[token0], tokens[token1]
+        _route = route.copy()
+        if route:
+            _route = []
+            for item in route:
+                _route.append(tokens[item])
+
         if client.version == 1 and ETH_ADDRESS not in [token0, token1]:
             pytest.skip("Not supported in this version of Uniswap")
-        r = client.get_price_input(token0, token1, qty, fee=FeeTier.TIER_3000)
+        r = client.get_price_input(
+            token0, token1, qty, fee=FeeTier.TIER_3000, route=_route, fees=fees
+        )
         assert r
 
+    @pytest.mark.crosschain
     @pytest.mark.parametrize(
-        "token0, token1, qty",
+        "token0, token1, qty, route, fees",
         [
-            ("ETH", "UNI", ONE_ETH),
-            ("UNI", "ETH", ONE_ETH // 100),
-            ("ETH", "DAI", ONE_ETH),
-            ("DAI", "ETH", ONE_ETH),
-            ("ETH", "UNI", 2 * ONE_ETH),
-            ("WETH", "DAI", ONE_ETH),
-            ("DAI", "WETH", ONE_ETH),
-            ("DAI", "USDC", ONE_USDC),
+            ("ETH", "UNI", ONE_ETH, None, None),
+            ("UNI", "ETH", ONE_ETH // 100, None, None),
+            ("ETH", "DAI", ONE_ETH, None, None),
+            ("DAI", "ETH", ONE_ETH, None, None),
+            ("ETH", "UNI", 2 * ONE_ETH, None, None),
+            ("WETH", "DAI", ONE_ETH, None, None),
+            ("DAI", "WETH", ONE_ETH, None, None),
+            ("DAI", "USDC", ONE_USDC, None, None),
+            (
+                "WETH",
+                "DAI",
+                ONE_USDC,
+                ["WETH", "USDC", "DAI"],
+                [FeeTier.TIER_3000, FeeTier.TIER_3000],
+            ),
+            (
+                "DAI",
+                "WETH",
+                ONE_USDC,
+                ["DAI", "USDC", "WETH"],
+                [FeeTier.TIER_3000, FeeTier.TIER_3000],
+            ),
         ],
     )
-    def test_get_price_output(self, client: Uniswap, tokens, token0, token1, qty):
+    def test_get_price_output(
+        self, client: Uniswap, tokens, token0, token1, qty, route, fees
+    ):
         if client.version == 1 and "UNI" in (token0, token1):
             pytest.xfail("Uniswap v1 UNI exchange has no liquidity — InvalidJump")
         token0, token1 = tokens[token0], tokens[token1]
+        _route = route.copy()
+        if route:
+            _route = []
+            for item in route:
+                _route.append(tokens[item])
         if client.version == 1 and ETH_ADDRESS not in [token0, token1]:
             pytest.skip("Not supported in this version of Uniswap")
         try:
-            r = client.get_price_output(token0, token1, qty, fee=FeeTier.TIER_3000)
+            r = client.get_price_output(
+                token0, token1, qty, fee=FeeTier.TIER_3000, route=_route, fees=fees
+            )
         except ValueError as e:
             if client.version == 1 and "InvalidJump" in str(e):
                 pytest.skip(
@@ -461,17 +510,30 @@ class TestUniswap:
 
     # ------ Make Trade ----------------------------------------------------------------
     @pytest.mark.parametrize(
-        "input_token, output_token, qty, recipient, expectation",
+        "input_token, output_token, qty, recipient, route, fees, expectation",
         [
             # ETH -> Token
-            ("ETH", "DAI", ONE_ETH, None, does_not_raise),
+            ("ETH", "DAI", ONE_ETH, None, None, None, does_not_raise),
             # Token -> Token
-            ("DAI", "USDC", ONE_ETH, None, does_not_raise),
+            ("DAI", "USDC", ONE_ETH, None, None, None, does_not_raise),
             # Token -> ETH
-            ("USDC", "ETH", ONE_USDC // 2, None, does_not_raise),
-            # ("ETH", "UNI", 0.00001 * ONE_ETH, ZERO_ADDRESS, does_not_raise),
-            # ("UNI", "ETH", 0.00001 * ONE_ETH, ZERO_ADDRESS, does_not_raise),
-            # ("DAI", "UNI", 0.00001 * ONE_ETH, ZERO_ADDRESS, does_not_raise),
+            ("USDC", "ETH", ONE_USDC // 2, None, None, None, does_not_raise),
+            (
+                "ETH",
+                "DAI",
+                ONE_ETH,
+                None,
+                ["WETH", "USDC", "DAI"],
+                [FeeTier.TIER_3000, FeeTier.TIER_3000],
+            ),
+            (
+                "DAI",
+                "ETH",
+                ONE_DAI,
+                None,
+                ["DAI", "USDC", "WETH"],
+                [FeeTier.TIER_3000, FeeTier.TIER_3000],
+            ),
         ],
     )
     def test_make_trade(
@@ -484,6 +546,8 @@ class TestUniswap:
         output_token,
         qty: int,
         recipient,
+        route,
+        fees,
         expectation,
     ):
         input_token, output_token = tokens[input_token], tokens[output_token]
@@ -501,9 +565,19 @@ class TestUniswap:
             )
         with expectation():
             bal_in_before = client.get_token_balance(input_token)
-
+            _route = route.copy()
+            if route:
+                _route = []
+                for item in route:
+                    _route.append(tokens[item])
             txid = client.make_trade(
-                input_token, output_token, qty, recipient, fee=FeeTier.TIER_3000
+                input_token,
+                output_token,
+                qty,
+                recipient,
+                fee=FeeTier.TIER_3000,
+                route=_route,
+                fees=fees,
             )
             tx = web3.eth.wait_for_transaction_receipt(txid, timeout=RECEIPT_TIMEOUT)
             assert tx["status"], f"Transaction failed with status {tx['status']}: {tx}"
@@ -514,19 +588,43 @@ class TestUniswap:
                 assert bal_in_before - qty == bal_in_after
 
     @pytest.mark.parametrize(
-        "input_token, output_token, qty, recipient, expectation",
+        "input_token, output_token, qty, recipient, route, fees, expectation",
         [
             # ETH -> Token
-            ("ETH", "DAI", ONE_ETH, None, does_not_raise),
+            ("ETH", "DAI", ONE_ETH, None, None, None, does_not_raise),
             # Token -> Token
-            ("DAI", "USDC", ONE_USDC, None, does_not_raise),
+            ("DAI", "USDC", ONE_USDC, None, None, None, does_not_raise),
             # Token -> ETH
-            ("DAI", "ETH", ONE_ETH // 10, None, does_not_raise),
+            ("DAI", "ETH", ONE_ETH // 10, None, None, None, does_not_raise),
             # FIXME: These should probably be uncommented eventually
             # ("ETH", "UNI", int(0.000001 * ONE_ETH), ZERO_ADDRESS),
             # ("UNI", "ETH", int(0.000001 * ONE_ETH), ZERO_ADDRESS),
             # ("DAI", "UNI", int(0.000001 * ONE_ETH), ZERO_ADDRESS),
-            ("DAI", "DAI", ONE_USDC, None, lambda: pytest.raises(ValueError)),
+            (
+                "DAI",
+                "DAI",
+                ONE_USDC,
+                None,
+                None,
+                None,
+                lambda: pytest.raises(ValueError),
+            ),
+            (
+                "ETH",
+                "DAI",
+                ONE_DAI,
+                None,
+                ["WETH", "USDC", "DAI"],
+                [FeeTier.TIER_3000, FeeTier.TIER_3000],
+            ),
+            (
+                "DAI",
+                "ETH",
+                ONE_ETH // 100,
+                None,
+                ["DAI", "USDC", "WETH"],
+                [FeeTier.TIER_3000, FeeTier.TIER_3000],
+            ),
         ],
     )
     def test_make_trade_output(
@@ -539,6 +637,8 @@ class TestUniswap:
         output_token,
         qty: int,
         recipient,
+        route,
+        fees,
         expectation,
     ):
         input_token, output_token = tokens[input_token], tokens[output_token]
@@ -555,8 +655,19 @@ class TestUniswap:
         with expectation():
             balance_before = client.get_token_balance(output_token)
 
+            _route = route.copy()
+            if route:
+                _route = []
+                for item in route:
+                    _route.append(tokens[item])
             r = client.make_trade_output(
-                input_token, output_token, qty, recipient, fee=FeeTier.TIER_3000
+                input_token,
+                output_token,
+                qty,
+                recipient,
+                fee=FeeTier.TIER_3000,
+                route=_route,
+                fees=fees,
             )
             tx = web3.eth.wait_for_transaction_receipt(r, timeout=RECEIPT_TIMEOUT)
             assert tx["status"]
@@ -565,6 +676,97 @@ class TestUniswap:
             balance_after = client.get_token_balance(output_token)
             if output_token != tokens["ETH"]:
                 assert balance_before + qty == balance_after
+
+    def test_incorrect_multihop_paths(self, client: Uniswap, tokens) -> None:
+        qty = ONE_USDC
+
+        # Quote tests
+        with pytest.raises(
+            ValueError, match=r"route\[0\] must be wrapped ETH when input_token is ETH"
+        ):
+            client.get_price_input(
+                tokens["ETH"],
+                tokens["DAI"],
+                qty,
+                route=[tokens["USDC"], tokens["WETH"], tokens["DAI"]],
+                fees=[FeeTier.TIER_3000, FeeTier.TIER_3000],
+            )
+        with pytest.raises(
+            ValueError, match=r"route\[0\] must be wrapped ETH when input_token is ETH"
+        ):
+            client.get_price_output(
+                tokens["ETH"],
+                tokens["DAI"],
+                qty,
+                route=[tokens["USDC"], tokens["WETH"], tokens["DAI"]],
+                fees=[FeeTier.TIER_3000, FeeTier.TIER_3000],
+            )
+        with pytest.raises(
+            ValueError,
+            match=r"route\[-1\] must be wrapped ETH when output_token is ETH",
+        ):
+            client.get_price_input(
+                tokens["DAI"],
+                tokens["ETH"],
+                qty,
+                route=[tokens["USDC"], tokens["WETH"], tokens["DAI"]],
+                fees=[FeeTier.TIER_3000, FeeTier.TIER_3000],
+            )
+        with pytest.raises(
+            ValueError,
+            match=r"route\[-1\] must be wrapped ETH when output_token is ETH",
+        ):
+            client.get_price_output(
+                tokens["DAI"],
+                tokens["ETH"],
+                qty,
+                route=[tokens["USDC"], tokens["WETH"], tokens["DAI"]],
+                fees=[FeeTier.TIER_3000, FeeTier.TIER_3000],
+            )
+
+        # Swap tests
+        with pytest.raises(
+            ValueError, match=r"route\[0\] must be wrapped ETH when input_token is ETH"
+        ):
+            client.make_trade(
+                tokens["ETH"],
+                tokens["DAI"],
+                qty,
+                route=[tokens["USDC"], tokens["WETH"], tokens["DAI"]],
+                fees=[FeeTier.TIER_3000, FeeTier.TIER_3000],
+            )
+        with pytest.raises(
+            ValueError, match=r"route\[0\] must be wrapped ETH when input_token is ETH"
+        ):
+            client.make_trade_output(
+                tokens["ETH"],
+                tokens["DAI"],
+                qty,
+                route=[tokens["USDC"], tokens["WETH"], tokens["DAI"]],
+                fees=[FeeTier.TIER_3000, FeeTier.TIER_3000],
+            )
+        with pytest.raises(
+            ValueError,
+            match=r"route\[-1\] must be wrapped ETH when output_token is ETH",
+        ):
+            client.make_trade(
+                tokens["DAI"],
+                tokens["ETH"],
+                qty,
+                route=[tokens["USDC"], tokens["WETH"], tokens["DAI"]],
+                fees=[FeeTier.TIER_3000, FeeTier.TIER_3000],
+            )
+        with pytest.raises(
+            ValueError,
+            match=r"route\[-1\] must be wrapped ETH when output_token is ETH",
+        ):
+            client.make_trade_output(
+                tokens["DAI"],
+                tokens["ETH"],
+                qty,
+                route=[tokens["USDC"], tokens["WETH"], tokens["DAI"]],
+                fees=[FeeTier.TIER_3000, FeeTier.TIER_3000],
+            )
 
     def test_fee_required_for_uniswap_v3(
         self,

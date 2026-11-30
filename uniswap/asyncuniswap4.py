@@ -198,11 +198,17 @@ class AsyncUniswap4:
 
         try:
             self.position_descriptor_address = _str_to_addr(position_descriptor_address)
-            self.position_descriptor = _load_contract(
-                self.w3,
-                abi_name="uniswap-v4/pos_descriptor",
-                address=self.position_descriptor_address,
-            )
+            # This allowed to make possible run tests on Sepolia
+            if not is_same_address(self.position_descriptor_address, ETH_ADDRESS):
+                self.position_descriptor = _load_contract(
+                    self.w3,
+                    abi_name="uniswap-v4/pos_descriptor",
+                    address=self.position_descriptor_address,
+                )
+            else:
+                logger.warning(
+                    f"PositionDescriptor contract isn't loaded; reason: there is no deployment on {self.net_name} network."
+                )
         except NameNotFound as e:
             logger.error(
                 f"Error occurred while loading position descriptor contract: {e}"
