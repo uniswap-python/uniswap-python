@@ -86,7 +86,7 @@ def price(
     if raw:
         click.echo(price)
     else:
-        if token_in == ETH_ADDRESS:
+        if token_out == ETH_ADDRESS:
             decimals = 18
         else:
             decimals = uni.get_token(token_out).decimals
