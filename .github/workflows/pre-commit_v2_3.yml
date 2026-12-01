@@ -1,0 +1,112 @@
+name: Pre-commit cross-chain test V2-V3
+
+on:
+  workflow-dispatch:
+    inputs:
+      pr_number:
+        description: "Pull request number"
+        required: true
+        type: string
+
+env:
+  # The repo secret still points at a rate-limited Infura URL, so CI must use
+  # the public endpoint directly instead of preferring the secret on push runs.
+  PROVIDER_MAINNET: 'https://ethereum.publicnode.com'
+  PROVIDER_ARBITRUM: 'https://arb1.arbitrum.io/rpc'
+  PROVIDER_XDAI: 'https://rpc.ankr.com/gnosis'
+  PROVIDER_UNICHAIN: 'https://mainnet.unichain.org'
+  PROVIDER_OPTIMISM: 'https://mainnet.optimism.io'
+  PROVIDER_BASE: 'https://mainnet.base.org'
+  PROVIDER_POLYGON: 'https://polygon.publicnode.com' #there is a quasi-native with token
+  PROVIDER_INK: 'https://rpc-gel.inkonchain.com'
+  PROVIDER_SONEIUM: 'https://rpc.soneium.org/'
+  PROVIDER_AVALANCHE: 'https://api.avax.network/ext/bc/C/rpc'
+  PROVIDER_BNB: 'https://bsc-dataseed.bnbchain.org'
+  PROVIDER_MONAD: 'https://rpc-mainnet.monadinfra.com'
+  PROVIDER_ROBINHOOD: 'https://rpc.mainnet.chain.robinhood.com'
+
+jobs:
+  test:
+    name: test (v${{ matrix.uniswap-version }}, ${{ matrix.network }})
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        uniswap-version: [2, 3]
+        provider: 'https://mainnet.optimism.io'
+        network: ["optimism"]
+        include:
+          - network: base
+            provider: https://mainnet.base.org
+            uniswap-version: 2
+          - network: base
+            provider: https://mainnet.base.org
+            uniswap-version: 3
+
+    steps:
+    - name: Get PR head SHA
+      id: pr
+      env:
+        GH_TOKEN: ${{github.token}}
+        PR_NUMBER: ${{inputs.pr_number}}
+      run:  |
+        SHA=$(gh pr view "PR_NUMBER" --repo "${{github.repsitory}}" --json headRefOid -q .headRefOid)
+        echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+    - name: Checkout PR commit
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ steps.pr.outputs.sha }}
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    # Set up poetry cache, from https://github.com/python-poetry/poetry/blob/45a9b8f20384591d0a33ae876bcf23656f928ec0/.github/workflows/main.yml
+    - name: Get full python version
+      id: full-python-version
+      run: |
+        version=$(python3 -c "import sys; print('-'.join(str(v) for v in sys.version_info[:3]))")
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+    - name: Set up poetry
+      run: |
+        python -m pip install --upgrade pip poetry
+        poetry config virtualenvs.in-project true
+
+    - name: Set up cache
+      uses: actions/cache@v4
+      id: cache
+      with:
+        path: .venv
+        key: venv-${{ runner.os }}-${{ steps.full-python-version.outputs.version }}-${{ hashFiles('**/poetry.lock') }}
+
+    - name: Ensure cache is healthy
+      if: steps.cache.outputs.cache-hit == 'true'
+      run: timeout 10s poetry run pip --version || rm -rf .venv
+
+    - name: Install dependencies
+      run: |
+        poetry install
+
+    - name: Install Foundry
+      uses: foundry-rs/foundry-toolchain@v1
+      with:
+        version: 1.8.6
+
+    - name: Test
+      env:
+        # Use the secret if available, otherwise fallback to the public key
+        PROVIDER: ${{ matrix.provider }}
+        NETWORK: ${{ matrix.network }}
+        UNISWAP_VERSION: ${{ matrix.uniswap-version }}
+      run: |
+        make test TESTARGS=" -m crosschain"
+
+    - name: "Upload coverage to Codecov"
+      uses: codecov/codecov-action@v4
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        fail_ci_if_error: false

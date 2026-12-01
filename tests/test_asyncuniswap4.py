@@ -50,6 +50,7 @@ networks = [
     "monad",
     "robinhood",
 ]
+fast_networks = ["mainnet", "arbitrum"]
 poa_networks: list[str] = []
 current_network = os.environ.get("NETWORK")
 if current_network is None or current_network not in networks:
@@ -143,14 +144,21 @@ def anvil() -> Generator[AnvilInstance, None, None]:
     chain_id: int = list(_netid_to_name.keys())[
         list(_netid_to_name.values()).index(str(current_network))
     ]
+    anvil_with_params = f"""anvil
+            --port {port}
+            --chain-id {chain_id}
+            --fork-url {os.environ["PROVIDER"]}
+            --gas-price {defaultGasPrice}
+            """.replace("\n", " ")
+    if os.environ["NETWORK"] not in fast_networks:
+        anvil_with_params += """
+                        --compute-units-per-second 100
+                        --fork-retry-backoff 1000
+                        --retries 10
+                        --fork-block-number -10
+                        """.replace("\n", " ")
     p = subprocess.Popen(
-        f"""anvil
-        --port {port}
-        --chain-id {chain_id}
-        --fork-url {os.environ["PROVIDER"]}
-        --compute-units-per-second 10
-        --gas-price {defaultGasPrice}
-        """.replace("\n", " "),
+        anvil_with_params,
         shell=True,
     )
     # Address #1 when anvil is run with `--wallet.seed test`, it starts with 1000 ETH
