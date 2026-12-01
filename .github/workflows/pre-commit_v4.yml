@@ -1,10 +1,12 @@
-name: Test
+name: Pre-commit cross-chain test V4
 
 on:
-  push:
-    branches: [ master, dev/v4, dev/v4-fin ]
-  pull_request:
-    branches: [ master, dev/v4, dev/v4-fin ]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Pull request number"
+        required: true
+        type: string
 
 env:
   # The repo secret still points at a rate-limited Infura URL, so CI must use
@@ -30,7 +32,7 @@ jobs:
       fail-fast: false
       matrix:
         uniswap-version: [4]
-        provider: 'https://mainnet.optimism.io'
+        provider: ['https://mainnet.optimism.io']
         network: ["optimism"]
         include:
           - network: base
@@ -47,7 +49,7 @@ jobs:
         GH_TOKEN: ${{github.token}}
         PR_NUMBER: ${{inputs.pr_number}}
       run:  |
-        SHA=$(gh pr view "PR_NUMBER" --repo "${{github.repsitory}}" --json headRefOid -q .headRefOid)
+        SHA=$(gh pr view "$PR_NUMBER" --repo "${{github.repository}}" --json headRefOid -q .headRefOid)
         echo "sha=$SHA" >> "$GITHUB_OUTPUT"
 
     - name: Checkout PR commit
@@ -98,9 +100,3 @@ jobs:
         UNISWAP_VERSION: ${{ matrix.uniswap-version }}
       run: |
         make test
-
-    - name: "Upload coverage to Codecov"
-      uses: codecov/codecov-action@v4
-      with:
-        token: ${{ secrets.CODECOV_TOKEN }}
-        fail_ci_if_error: false

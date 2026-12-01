@@ -1,7 +1,7 @@
 name: Pre-commit cross-chain test V2-V3
 
 on:
-  workflow-dispatch:
+  workflow_dispatch:
     inputs:
       pr_number:
         description: "Pull request number"
@@ -36,7 +36,7 @@ jobs:
       fail-fast: false
       matrix:
         uniswap-version: [2, 3]
-        provider: 'https://mainnet.optimism.io'
+        provider: ['https://mainnet.optimism.io']
         network: ["optimism"]
         include:
           - network: base
@@ -53,7 +53,7 @@ jobs:
         GH_TOKEN: ${{github.token}}
         PR_NUMBER: ${{inputs.pr_number}}
       run:  |
-        SHA=$(gh pr view "PR_NUMBER" --repo "${{github.repsitory}}" --json headRefOid -q .headRefOid)
+        SHA=$(gh pr view "$PR_NUMBER" --repo "${{github.repository}}" --json headRefOid -q .headRefOid)
         echo "sha=$SHA" >> "$GITHUB_OUTPUT"
 
     - name: Checkout PR commit
@@ -104,9 +104,3 @@ jobs:
         UNISWAP_VERSION: ${{ matrix.uniswap-version }}
       run: |
         make test TESTARGS=" -m crosschain"
-
-    - name: "Upload coverage to Codecov"
-      uses: codecov/codecov-action@v4
-      with:
-        token: ${{ secrets.CODECOV_TOKEN }}
-        fail_ci_if_error: false

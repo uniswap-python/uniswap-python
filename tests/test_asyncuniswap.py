@@ -13,7 +13,7 @@ from web3 import AsyncWeb3
 from web3.types import Wei
 
 from uniswap import AsyncUniswap
-from uniswap.constants import ETH_ADDRESS
+from uniswap.constants import ETH_ADDRESS, _netid_to_name
 from uniswap.exceptions import InvalidFeeTier
 from uniswap.fee import FeeTier
 from uniswap.tokens import get_tokens
@@ -121,10 +121,14 @@ def anvil() -> Generator[AnvilInstance, None, None]:
 
     port = 11999
     defaultGasPrice = 100_000_000_000  # 100 gwei
+    chain_id: int = list(_netid_to_name.keys())[
+        list(_netid_to_name.values()).index(str(os.environ["NETWORK"]))
+    ]
+
     p = subprocess.Popen(
         f"""anvil
         --port {port}
-        --chain-id 1
+        --chain-id {chain_id}
         --fork-url {os.environ["PROVIDER"]}
         --gas-price {defaultGasPrice}
         """.replace("\n", " "),
