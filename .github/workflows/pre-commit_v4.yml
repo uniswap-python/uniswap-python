@@ -28,6 +28,9 @@ jobs:
   test:
     name: test (v${{ matrix.uniswap-version }}, ${{ matrix.network }})
     runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -56,6 +59,7 @@ jobs:
       uses: actions/checkout@v4
       with:
         ref: ${{ steps.pr.outputs.sha }}
+        persist-credentials: false
 
     - name: Set up Python
       uses: actions/setup-python@v5

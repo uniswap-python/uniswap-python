@@ -33,7 +33,7 @@ pytestmark = pytest.mark.skipif(
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
 
-RECEIPT_TIMEOUT = 5
+RECEIPT_TIMEOUT = 15
 
 networks = [
     "mainnet",
@@ -149,7 +149,7 @@ def anvil() -> Generator[AnvilInstance, None, None]:
     if os.environ["NETWORK"] not in fast_networks:
         anvil_with_params += """
                         --compute-units-per-second 100
-                        --fork-retry-backoff 1000
+                        --fork-retry-backoff 2000
                         --retries 10
                         --fork-block-number -10
                         """.replace("\n", " ")

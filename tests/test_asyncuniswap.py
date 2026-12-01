@@ -1,11 +1,12 @@
 import logging
 import os
 import shutil
+import socket
 import subprocess
+import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from time import sleep
 
 import pytest
 import pytest_asyncio
@@ -37,7 +38,8 @@ if ENV_UNISWAP_VERSION:
 else:
     UNISWAP_VERSIONS = [1, 2, 3]
 
-RECEIPT_TIMEOUT = 5
+RECEIPT_TIMEOUT = 15
+fast_networks = ["mainnet", "arbitrum"]
 
 
 ONE_ETH = 10**18
@@ -124,21 +126,44 @@ def anvil() -> Generator[AnvilInstance, None, None]:
     chain_id: int = list(_netid_to_name.keys())[
         list(_netid_to_name.values()).index(str(os.environ["NETWORK"]))
     ]
+    anvil_with_params = f"""anvil
+            --port {port}
+            --chain-id {chain_id}
+            --fork-url {os.environ["PROVIDER"]}
+            --gas-price {defaultGasPrice}
+            """.replace("\n", " ")
+    if os.environ["NETWORK"] not in fast_networks:
+        anvil_with_params += """
+                        --compute-units-per-second 100
+                        --fork-retry-backoff 2000
+                        --retries 10
+                        --fork-block-number -10
+                        """.replace("\n", " ")
 
     p = subprocess.Popen(
-        f"""anvil
-        --port {port}
-        --chain-id {chain_id}
-        --fork-url {os.environ["PROVIDER"]}
-        --gas-price {defaultGasPrice}
-        """.replace("\n", " "),
+        anvil_with_params,
         shell=True,
     )
     # Account #9 from anvil's default test mnemonic, starts with 1000 ETH
     eth_address = "0xa0Ee7A142d267C1f36714E4a8F75612F20a79720"
     eth_privkey = "0x2a871d0798f97d79848a013d4936a73bf4cc922c825d33c1cf7073dff6d409c6"
-
-    sleep(3)
+    # Poll until Anvil accepts connections. Fail immediately if the process
+    # exits (for example a genesis failure), rather than waiting out the deadline.
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        if p.poll() is not None:
+            raise RuntimeError(
+                f"Anvil exited before listening on port {port} (code {p.returncode})"
+            )
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=1):
+                break
+        except OSError:
+            time.sleep(0.5)
+    else:
+        p.kill()
+        p.wait()
+        raise RuntimeError(f"Anvil did not start on port {port} within 60s")
     yield AnvilInstance(f"http://127.0.0.1:{port}", eth_address, eth_privkey)
     p.kill()
     p.wait()

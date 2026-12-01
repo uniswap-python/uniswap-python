@@ -92,7 +92,9 @@ Contributors also earn this beautiful [GitPOAP](https://gitpoap.notion.site/What
 
 _0.9.0_
 * Added: Async versions of Uniswap V2-V4
-* Added: V2 and V3 custom routes (untested)
+* Added: V2 and V3 custom routes for quoting and swaps in Uniswap/AsyncUniswap
+* Added: Single- and multi-hop V2 and V3 swaps via UnivesalRouter in Uniswap4/AsyncUniswap4
+* Added: UniversalRouter v2.1.2; supports the full set of commands and actions
 * Added: Async pool cache service for Uniswap V4
 * Removed: V1 support
 
