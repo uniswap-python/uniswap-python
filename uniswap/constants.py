@@ -14,7 +14,7 @@ SIMPLE_CACHE_RPC_WHITELIST = cast(
 ETH_ADDRESS = "0x0000000000000000000000000000000000000000"
 WETH9_ADDRESS = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2"
 ZERO_HOOK = "0x0000000000000000000000000000000000000000"
-
+ROUTER_ADDRESS = "0x0000000000000000000000000000000000000002"
 Q96 = 2**96
 
 
@@ -289,7 +289,7 @@ _router_contract_addresses_v4 = {
     "optimism": "0xC09255D86DB563cBc11C2fCf4a0C512e160111B4",
     "base": "0xd6145b2D3F379919E8CdEda7B97e37c4b2Ca9c40",
     "arbitrum": "0x2d01411773c8C24805306E89A41F7855C3c4Fe65",
-    "polygon": "xDc264714F68d84CF29BC605589405E78bDBE7C9f",
+    "polygon": "0xDc264714F68d84CF29BC605589405E78bDBE7C9f",
     "zora": "0xF025e0Fe9E331A0eF05c2ad3C4E9C64b625cda6f",
     "worldchain": "0xF025e0Fe9E331A0eF05c2ad3C4E9C64b625cda6f",
     "ink": "0x661E93cca42AfacB172121EF892830cA3b70F08d",
@@ -547,7 +547,7 @@ universal_router_commands_abis = {
         "uint160",
     ],
     "PERMIT2_PERMIT_BATCH": [
-        "((address,uint160,uint48,uint48)[],address,uint256)[]",
+        "((address,uint160,uint48,uint48)[],address,uint256)",
         "bytes",
     ],
     "SWEEP": [

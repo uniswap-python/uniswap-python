@@ -21,6 +21,7 @@ from web3.types import (
 from .constants import (
     ETH_ADDRESS,
     Q96,
+    ROUTER_ADDRESS,
     ZERO_HOOK,
     _netid_to_name,
     _permit2_contract_addresses_v4,
@@ -2119,6 +2120,8 @@ class Uniswap4:
         commands_codes = []
         params_abis = []
         params_values = []
+        payer_is_user = True
+        swap_recipient = _addr_to_str(self.address)
 
         # wrapping native token if input is native token
         if is_same_address(input_token, ETH_ADDRESS):
@@ -2126,11 +2129,13 @@ class Uniswap4:
             command_abis.append("uint8")
             commands_codes.append(universal_router_commands["WRAP_ETH"])
             params_abis.append(["address", "uint256"])
-            params_values.append([_addr_to_str(self.address), qty])
+            params_values.append([ROUTER_ADDRESS, qty])
+            payer_is_user = False
 
         # fixing the last element of the route if output is native token
         if is_same_address(output_token, ETH_ADDRESS):
             _route_legacy[-1] = self.position_manager_get_weth9()
+            swap_recipient = ROUTER_ADDRESS
 
         ether_amount: int = 0
 
@@ -2143,11 +2148,11 @@ class Uniswap4:
         params_abis.append(universal_router_commands_abis["V2_SWAP_EXACT_IN"])
         params_values.append(
             [
-                _addr_to_str(self.address),
+                swap_recipient,
                 qty,
                 min_tokens_bought,
                 _route_legacy,
-                True,
+                payer_is_user,
                 min_hop_price_x_36,
             ]
         )
@@ -2196,6 +2201,8 @@ class Uniswap4:
         params_abis = []
         params_values = []
         _route_legacy = route_legacy.copy()
+        payer_is_user = True
+        swap_recipient = _addr_to_str(self.address)
 
         # wrapping native token if input is native token
         if is_same_address(input_token, ETH_ADDRESS):
@@ -2203,11 +2210,13 @@ class Uniswap4:
             command_abis.append("uint8")
             commands_codes.append(universal_router_commands["WRAP_ETH"])
             params_abis.append(["address", "uint256"])
-            params_values.append([_addr_to_str(self.address), qty])
+            params_values.append([ROUTER_ADDRESS, qty])
+            payer_is_user = False
 
         # fixing the last element of the route if output is native token
         if is_same_address(output_token, ETH_ADDRESS):
             _route_legacy[-1] = self.position_manager_get_weth9()
+            swap_recipient = ROUTER_ADDRESS
 
         ether_amount: int = 0
 
@@ -2223,11 +2232,11 @@ class Uniswap4:
         params_abis.append(universal_router_commands_abis["V3_SWAP_EXACT_IN"])
         params_values.append(
             [
-                _addr_to_str(self.address),
+                swap_recipient,
                 qty,
                 min_tokens_bought,
                 encode_v3_path(checksum_route_legacy, fees_legacy),
-                True,
+                payer_is_user,
                 min_hop_price_x_36,
             ]
         )
@@ -2484,6 +2493,8 @@ class Uniswap4:
         commands_codes = []
         params_abis = []
         params_values = []
+        payer_is_user = True
+        swap_recipient = _addr_to_str(self.address)
 
         # wrapping native token if input is native token
         if is_same_address(input_token, ETH_ADDRESS):
@@ -2491,11 +2502,13 @@ class Uniswap4:
             command_abis.append("uint8")
             commands_codes.append(universal_router_commands["WRAP_ETH"])
             params_abis.append(["address", "uint256"])
-            params_values.append([_addr_to_str(self.address), amount_in_max])
+            params_values.append([ROUTER_ADDRESS, amount_in_max])
+            payer_is_user = False
 
         # fixing the last element of the route if output is native token
         if is_same_address(output_token, ETH_ADDRESS):
             _route_legacy[-1] = self.position_manager_get_weth9()
+            swap_recipient = ROUTER_ADDRESS
 
         ether_amount: int = 0
 
@@ -2508,11 +2521,11 @@ class Uniswap4:
         params_abis.append(universal_router_commands_abis["V2_SWAP_EXACT_OUT"])
         params_values.append(
             [
-                _addr_to_str(self.address),
+                swap_recipient,
                 qty,
                 amount_in_max,
                 _route_legacy,
-                True,
+                payer_is_user,
                 min_hop_price_x_36,
             ]
         )
@@ -2523,6 +2536,13 @@ class Uniswap4:
             commands_codes.append(universal_router_commands["UNWRAP_WETH"])
             params_abis.append(["address", "uint256"])
             params_values.append([_addr_to_str(self.address), qty])
+
+        # unwrapping change if input is native token
+        if is_same_address(input_token, ETH_ADDRESS):
+            command_abis.append("uint8")
+            commands_codes.append(universal_router_commands["UNWRAP_WETH"])
+            params_abis.append(["address", "uint256"])
+            params_values.append([_addr_to_str(self.address), 0])
 
         # V2_SWAP_EXACT_OUT // Encode swap commands and actions
         commands: bytes = encode_packed(
@@ -2572,6 +2592,8 @@ class Uniswap4:
         params_abis = []
         params_values = []
         _route_legacy = route_legacy.copy()
+        payer_is_user = True
+        swap_recipient = _addr_to_str(self.address)
 
         # wrapping native token if input is native token
         if is_same_address(input_token, ETH_ADDRESS):
@@ -2579,11 +2601,13 @@ class Uniswap4:
             command_abis.append("uint8")
             commands_codes.append(universal_router_commands["WRAP_ETH"])
             params_abis.append(["address", "uint256"])
-            params_values.append([_addr_to_str(self.address), amount_in_max])
+            params_values.append([ROUTER_ADDRESS, amount_in_max])
+            payer_is_user = False
 
         # fixing the last element of the route if output is native token
         if is_same_address(output_token, ETH_ADDRESS):
             _route_legacy[-1] = self.position_manager_get_weth9()
+            swap_recipient = ROUTER_ADDRESS
 
         ether_amount: int = 0
 
@@ -2599,11 +2623,11 @@ class Uniswap4:
         params_abis.append(universal_router_commands_abis["V3_SWAP_EXACT_OUT"])
         params_values.append(
             [
-                _addr_to_str(self.address),
+                swap_recipient,
                 qty,
                 amount_in_max,
-                encode_v3_path(checksum_route_legacy, fees_legacy),
-                True,
+                encode_v3_path(checksum_route_legacy, fees_legacy, is_exact_out=True),
+                payer_is_user,
                 min_hop_price_x_36,
             ]
         )
@@ -2614,6 +2638,13 @@ class Uniswap4:
             commands_codes.append(universal_router_commands["UNWRAP_WETH"])
             params_abis.append(["address", "uint256"])
             params_values.append([_addr_to_str(self.address), qty])
+
+        # unwrapping change if input is native token
+        if is_same_address(input_token, ETH_ADDRESS):
+            command_abis.append("uint8")
+            commands_codes.append(universal_router_commands["UNWRAP_WETH"])
+            params_abis.append(["address", "uint256"])
+            params_values.append([_addr_to_str(self.address), 0])
 
         # V3_SWAP_EXACT_OUT // Encode swap commands and actions
         commands: bytes = encode_packed(

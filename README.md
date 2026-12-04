@@ -96,6 +96,8 @@ _0.9.0_
 * Added: Single- and multi-hop V2 and V3 swaps via UnivesalRouter in Uniswap4/AsyncUniswap4
 * Added: UniversalRouter v2.1.2; supports the full set of commands and actions
 * Added: Async pool cache service for Uniswap V4
+* Changed: Default version is 3 in Uniswap/AsyncUniswap
+* Changed: chain ID 56 resolves to Uniswap v2 contracts
 * Removed: V1 support
 
 _0.8.0_
