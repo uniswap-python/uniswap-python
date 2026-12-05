@@ -10,9 +10,9 @@ from dataclasses import astuple, dataclass
 
 import pytest
 import pytest_asyncio
-from web3 import AsyncWeb3
+from web3 import AsyncWeb3, Web3
 from web3.middleware import ExtraDataToPOAMiddleware
-from web3.types import Nonce
+from web3.types import Nonce, RPCEndpoint
 
 from uniswap import AsyncUniswap, AsyncUniswap4
 from uniswap.constants import (
@@ -111,9 +111,14 @@ class AnvilInstance:
 
 @pytest.fixture(scope="module")
 def client(web3: AsyncWeb3, anvil: AnvilInstance) -> AsyncUniswap4:
+    acc = web3.eth.account.create()
+    assert web3.eth.get_code(acc.address) == b""
+    w3 = Web3(Web3.HTTPProvider(anvil.provider, request_kwargs={"timeout": 30}))
+    balance = hex(w3.to_wei(1000, "ether"))
+    w3.provider.make_request(RPCEndpoint("anvil_setBalance"), [acc.address, balance])
     return AsyncUniswap4(
-        anvil.eth_address,
-        anvil.eth_privkey,
+        acc.address,
+        acc.key,
         web3=web3,
         gas_limit=5_000_000,
     )
@@ -121,9 +126,14 @@ def client(web3: AsyncWeb3, anvil: AnvilInstance) -> AsyncUniswap4:
 
 @pytest.fixture(scope="module")
 def client_fresh(web3_fresh: AsyncWeb3, anvil_fresh: AnvilInstance) -> AsyncUniswap4:
+    acc = web3_fresh.eth.account.create()
+    assert web3_fresh.eth.get_code(acc.address) == b""
+    w3 = Web3(Web3.HTTPProvider(anvil_fresh.provider, request_kwargs={"timeout": 30}))
+    balance = hex(w3.to_wei(1000, "ether"))
+    w3.provider.make_request(RPCEndpoint("anvil_setBalance"), [acc.address, balance])
     return AsyncUniswap4(
-        anvil_fresh.eth_address,
-        anvil_fresh.eth_privkey,
+        acc.address,
+        acc.key,
         web3=web3_fresh,
         gas_limit=5_000_000,
     )

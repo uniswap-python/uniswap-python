@@ -11,7 +11,7 @@ from dataclasses import astuple, dataclass
 import pytest
 from web3 import Web3
 from web3.middleware import ExtraDataToPOAMiddleware
-from web3.types import Nonce
+from web3.types import Nonce, RPCEndpoint
 
 from uniswap import Uniswap, Uniswap4
 from uniswap.constants import (
@@ -102,9 +102,14 @@ class AnvilInstance:
 
 @pytest.fixture(scope="module")
 def client(web3: Web3, anvil: AnvilInstance) -> Uniswap4:
+    acc = web3.eth.account.create()
+    assert web3.eth.get_code(acc.address) == b""
+    w3 = Web3(Web3.HTTPProvider(anvil.provider))
+    balance = hex(w3.to_wei(1000, "ether"))
+    w3.provider.make_request(RPCEndpoint("anvil_setBalance"), [acc.address, balance])
     return Uniswap4(
-        anvil.eth_address,
-        anvil.eth_privkey,
+        acc.address,
+        acc.key,
         web3=web3,
         gas_limit=5_000_000,
     )
@@ -112,9 +117,14 @@ def client(web3: Web3, anvil: AnvilInstance) -> Uniswap4:
 
 @pytest.fixture(scope="module")
 def client_fresh(web3_fresh: Web3, anvil_fresh: AnvilInstance) -> Uniswap4:
+    acc = web3_fresh.eth.account.create()
+    assert web3_fresh.eth.get_code(acc.address) == b""
+    w3 = Web3(Web3.HTTPProvider(anvil_fresh.provider))
+    balance = hex(w3.to_wei(1000, "ether"))
+    w3.provider.make_request(RPCEndpoint("anvil_setBalance"), [acc.address, balance])
     return Uniswap4(
-        anvil_fresh.eth_address,
-        anvil_fresh.eth_privkey,
+        acc.address,
+        acc.key,
         web3=web3_fresh,
         gas_limit=5_000_000,
     )
@@ -1154,8 +1164,8 @@ class TestUniswap4:
             input_token_balance_delta -= tx_fee
         if is_same_address(output_token, ETH_ADDRESS):
             output_token_balance_delta += tx_fee
-        assert input_token_balance_delta >= int((1 - client.max_slippage) * qtycap)
-        assert output_token_balance_delta == qty
+        assert input_token_balance_delta == qty
+        assert output_token_balance_delta >= int((1 - client.max_slippage) * qtycap)
         weth_balance = client.get_token_balance(WETH_ADDRESS, return_raw=True)
         assert weth_balance == 0
 
