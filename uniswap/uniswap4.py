@@ -3794,6 +3794,8 @@ class Uniswap4:
 
     def get_token_balance(self, erc20: AddressLike) -> Decimal:
         """Get the balance of an ERC20 token for your address."""
+        if is_same_address(erc20, ETH_ADDRESS):
+            return self.get_balance()
         contract = _load_contract(self.w3, abi_name="erc20", address=erc20)
         decimals: int = contract.functions.decimals().call()
         balance: int = contract.functions.balanceOf(self.address).call()

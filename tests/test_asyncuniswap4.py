@@ -24,7 +24,13 @@ from uniswap.constants import (
 )
 from uniswap.tokens import get_decimals, get_pool_data, get_tokens
 from uniswap.types import AddressLike, PoolKey
-from uniswap.util import AsyncV4pools, V4pools, _addr_to_str, _str_to_addr
+from uniswap.util import (
+    AsyncV4pools,
+    V4pools,
+    _addr_to_str,
+    _str_to_addr,
+    is_same_address,
+)
 
 pytestmark = pytest.mark.skipif(
     os.getenv("UNISWAP_VERSION") != "4",
@@ -114,6 +120,26 @@ def client(web3: AsyncWeb3, anvil: AnvilInstance) -> AsyncUniswap4:
 
 
 @pytest.fixture(scope="module")
+def client_fresh(web3: AsyncWeb3, anvil_fresh: AnvilInstance) -> AsyncUniswap4:
+    return AsyncUniswap4(
+        anvil_fresh.eth_address,
+        anvil_fresh.eth_privkey,
+        web3=web3,
+        gas_limit=5_000_000,
+    )
+
+
+@pytest.fixture(scope="module")
+def client_legacy_v2_fresh(web3: AsyncWeb3, anvil_fresh: AnvilInstance) -> AsyncUniswap:
+    return AsyncUniswap(
+        anvil_fresh.eth_address,
+        anvil_fresh.eth_privkey,
+        web3=web3,
+        version=2,
+    )
+
+
+@pytest.fixture(scope="module")
 def client_legacy_v2(web3: AsyncWeb3, anvil: AnvilInstance) -> AsyncUniswap:
     return AsyncUniswap(
         anvil.eth_address,
@@ -123,6 +149,7 @@ def client_legacy_v2(web3: AsyncWeb3, anvil: AnvilInstance) -> AsyncUniswap:
     )
 
 
+@pytest.fixture(scope="module")
 def client_legacy_v3(web3: AsyncWeb3, anvil: AnvilInstance) -> AsyncUniswap:
     return AsyncUniswap(
         anvil.eth_address,
@@ -184,6 +211,63 @@ def anvil() -> Generator[AnvilInstance, None, None]:
     # Address #1 when anvil is run with `--wallet.seed test`, it starts with 1000 ETH
     eth_address = "0xa0Ee7A142d267C1f36714E4a8F75612F20a79720"
     eth_privkey = "0x2a871d0798f97d79848a013d4936a73bf4cc922c825d33c1cf7073dff6d409c6"
+    # Poll until Anvil accepts connections. Fail immediately if the process
+    # exits (for example a genesis failure), rather than waiting out the deadline.
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        if p.poll() is not None:
+            raise RuntimeError(
+                f"Anvil exited before listening on port {port} (code {p.returncode})"
+            )
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=1):
+                break
+        except OSError:
+            time.sleep(0.5)
+    else:
+        p.kill()
+        p.wait()
+        raise RuntimeError(f"Anvil did not start on port {port} within 60s")
+    yield AnvilInstance(f"http://127.0.0.1:{port}", eth_address, eth_privkey)
+    p.kill()
+    p.wait()
+
+
+@pytest.fixture(scope="module")
+def anvil_fresh() -> Generator[AnvilInstance, None, None]:
+    """Fixture that runs anvil which has forked off mainnet"""
+    if not shutil.which("anvil"):
+        raise ValueError("anvil was not found in PATH")
+    if "PROVIDER" not in os.environ:
+        raise ValueError(
+            "PROVIDER was not set, you need to set it to a mainnet provider (such as Infura) so that we can fork off our testnet"
+        )
+
+    port = 12998 - int(networks.index(os.environ["NETWORK"]))
+    defaultGasPrice = 100_000_000_000  # 100 gwei
+    chain_id: int = list(_netid_to_name.keys())[
+        list(_netid_to_name.values()).index(str(current_network))
+    ]
+    anvil_with_params = f"""anvil
+            --port {port}
+            --chain-id {chain_id}
+            --fork-url {os.environ["PROVIDER"]}
+            --gas-price {defaultGasPrice}
+            """.replace("\n", " ")
+    if os.environ["NETWORK"] not in fast_networks:
+        anvil_with_params += """
+                        --compute-units-per-second 100
+                        --fork-retry-backoff 2000
+                        --retries 10
+                        --fork-block-number -10
+                        """.replace("\n", " ")
+    p = subprocess.Popen(
+        anvil_with_params,
+        shell=True,
+    )
+    # Address #1 when anvil is run with `--wallet.seed test`, it starts with 1000 ETH
+    eth_address = "0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f"
+    eth_privkey = "0xdbda1821b80551c9d65939329250298aa3472ba22feea921c0cf5d620ea67b97"
     # Poll until Anvil accepts connections. Fail immediately if the process
     # exits (for example a genesis failure), rather than waiting out the deadline.
     deadline = time.monotonic() + 60
@@ -1037,19 +1121,25 @@ class TestAsyncUniswap4:
     async def test_make_swap_input_v2(
         self,
         client: AsyncUniswap4,
-        client_legacy_V2: AsyncUniswap,
+        client_legacy_v2: AsyncUniswap,
         input_token: str,
         qty: int,
         output_token: str,
         route_legacy: list[str],
         custom_nonce: Nonce,
     ):
-
-        qtycap = await client_legacy_V2.get_price_input(
+        _route_legacy = route_legacy.copy()
+        if is_same_address(input_token, ETH_ADDRESS):
+            _route_legacy[0] = WETH_ADDRESS
+        if is_same_address(output_token, ETH_ADDRESS):
+            _route_legacy[-1] = WETH_ADDRESS
+        input_token_balance0 = await client.get_token_balance(input_token)  # type: ignore [arg-type]
+        output_token_balance0 = await client.get_token_balance(output_token)  # type: ignore [arg-type]
+        qtycap = await client_legacy_v2.get_price_input(
             input_token,  # type: ignore[arg-type]
             output_token,  # type: ignore[arg-type]
             qty,
-            route=route_legacy,  # type: ignore[arg-type]
+            route=_route_legacy,  # type: ignore[arg-type]
         )
         tx = await client.make_swap_input(
             input_token,
@@ -1067,6 +1157,14 @@ class TestAsyncUniswap4:
         assert tx_receipt["status"], (
             f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
         )
+        input_token_balance1 = await client.get_token_balance(input_token)  # type: ignore [arg-type]
+        output_token_balance1 = await client.get_token_balance(output_token)  # type: ignore [arg-type]
+        input_token_balance_delta = input_token_balance1 - input_token_balance0
+        output_token_balance_delta = output_token_balance0 - output_token_balance1
+        assert input_token_balance_delta == qty
+        assert output_token_balance_delta >= int((1 - client.max_slippage) * qtycap)
+        weth_balance = await client.get_token_balance(WETH_ADDRESS)
+        assert weth_balance == 0
 
     @pytest.mark.parametrize(
         "input_token, qty, output_token, route_legacy, custom_nonce",
@@ -1091,18 +1189,25 @@ class TestAsyncUniswap4:
     async def test_make_swap_output_v2(
         self,
         client: AsyncUniswap4,
-        client_legacy_V2: AsyncUniswap,
+        client_legacy_v2: AsyncUniswap,
         input_token: str,
         qty: int,
         output_token: str,
         route_legacy: list[str],
         custom_nonce: Nonce,
     ):
-        qtycap = await client_legacy_V2.get_price_output(
+        _route_legacy = route_legacy.copy()
+        if is_same_address(input_token, ETH_ADDRESS):
+            _route_legacy[0] = WETH_ADDRESS
+        if is_same_address(output_token, ETH_ADDRESS):
+            _route_legacy[-1] = WETH_ADDRESS
+        input_token_balance0 = await client.get_token_balance(input_token)  # type: ignore [arg-type]
+        output_token_balance0 = await client.get_token_balance(output_token)  # type: ignore [arg-type]
+        qtycap = await client_legacy_v2.get_price_output(
             input_token,  # type: ignore[arg-type]
             output_token,  # type: ignore[arg-type]
             qty,
-            route=route_legacy,  # type: ignore[arg-type]
+            route=_route_legacy,  # type: ignore[arg-type]
         )
         tx = await client.make_swap_output(
             input_token,
@@ -1120,6 +1225,14 @@ class TestAsyncUniswap4:
         assert tx_receipt["status"], (
             f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
         )
+        input_token_balance1 = await client.get_token_balance(input_token)  # type: ignore [arg-type]
+        output_token_balance1 = await client.get_token_balance(output_token)  # type: ignore [arg-type]
+        input_token_balance_delta = input_token_balance1 - input_token_balance0
+        output_token_balance_delta = output_token_balance0 - output_token_balance1
+        assert input_token_balance_delta <= int((1 + client.max_slippage) * qtycap)
+        assert output_token_balance_delta == qty
+        weth_balance = await client.get_token_balance(WETH_ADDRESS)
+        assert weth_balance == 0
 
     @pytest.mark.parametrize(
         "input_token, qty, output_token, route_legacy, fees_legacy, custom_nonce",
@@ -1154,12 +1267,19 @@ class TestAsyncUniswap4:
         fees_legacy: list[int],
         custom_nonce: Nonce,
     ):
+        _route_legacy = route_legacy.copy()
+        if is_same_address(input_token, ETH_ADDRESS):
+            _route_legacy[0] = WETH_ADDRESS
+        if is_same_address(output_token, ETH_ADDRESS):
+            _route_legacy[-1] = WETH_ADDRESS
+        input_token_balance0 = await client.get_token_balance(input_token)  # type: ignore [arg-type]
+        output_token_balance0 = await client.get_token_balance(output_token)  # type: ignore [arg-type]
         qtycap = await client_legacy_v3.get_price_input(
             input_token,  # type: ignore[arg-type]
             output_token,  # type: ignore[arg-type]
             qty,
             fee=fees_legacy[0] if fees_legacy else None,
-            route=route_legacy,  # type: ignore[arg-type]
+            route=_route_legacy,  # type: ignore[arg-type]
             fees=fees_legacy,
         )
         tx = await client.make_swap_input(
@@ -1179,6 +1299,14 @@ class TestAsyncUniswap4:
         assert tx_receipt["status"], (
             f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
         )
+        input_token_balance1 = await client.get_token_balance(input_token)  # type: ignore [arg-type]
+        output_token_balance1 = await client.get_token_balance(output_token)  # type: ignore [arg-type]
+        input_token_balance_delta = input_token_balance1 - input_token_balance0
+        output_token_balance_delta = output_token_balance0 - output_token_balance1
+        assert input_token_balance_delta == qty
+        assert output_token_balance_delta >= int((1 - client.max_slippage) * qtycap)
+        weth_balance = await client.get_token_balance(WETH_ADDRESS)
+        assert weth_balance == 0
 
     @pytest.mark.parametrize(
         "input_token, qty, output_token, route_legacy, fees_legacy, custom_nonce",
@@ -1213,12 +1341,19 @@ class TestAsyncUniswap4:
         fees_legacy: list[int],
         custom_nonce: Nonce,
     ):
+        _route_legacy = route_legacy.copy()
+        if is_same_address(input_token, ETH_ADDRESS):
+            _route_legacy[0] = WETH_ADDRESS
+        if is_same_address(output_token, ETH_ADDRESS):
+            _route_legacy[-1] = WETH_ADDRESS
+        input_token_balance0 = await client.get_token_balance(input_token)  # type: ignore [arg-type]
+        output_token_balance0 = await client.get_token_balance(output_token)  # type: ignore [arg-type]
         qtycap = await client_legacy_v3.get_price_output(
             input_token,  # type: ignore[arg-type]
             output_token,  # type: ignore[arg-type]
             qty,
             fee=fees_legacy[0] if fees_legacy else None,
-            route=route_legacy,  # type: ignore[arg-type]
+            route=_route_legacy,  # type: ignore[arg-type]
             fees=fees_legacy,
         )
         tx = await client.make_swap_output(
@@ -1238,6 +1373,72 @@ class TestAsyncUniswap4:
         assert tx_receipt["status"], (
             f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
         )
+        input_token_balance1 = await client.get_token_balance(input_token)  # type: ignore [arg-type]
+        output_token_balance1 = await client.get_token_balance(output_token)  # type: ignore [arg-type]
+        input_token_balance_delta = input_token_balance1 - input_token_balance0
+        output_token_balance_delta = output_token_balance0 - output_token_balance1
+        assert input_token_balance_delta <= int((1 + client.max_slippage) * qtycap)
+        assert output_token_balance_delta == qty
+        weth_balance = await client.get_token_balance(WETH_ADDRESS)
+        assert weth_balance == 0
+
+    @pytest.mark.parametrize(
+        "input_token, qty, output_token, route_legacy, custom_nonce",
+        [
+            (ETH_ADDRESS, ONE_ETH, USDC_ADDRESS, [ETH_ADDRESS, USDC_ADDRESS], None),
+            (USDC_ADDRESS, ONE_USDC, ETH_ADDRESS, [USDC_ADDRESS, ETH_ADDRESS], None),
+        ],
+    )
+    @pytest.mark.asyncio
+    async def test_make_swap_input_v2_fresh(
+        self,
+        client_fresh: AsyncUniswap4,
+        client_legacy_v2_fresh: AsyncUniswap,
+        input_token: str,
+        qty: int,
+        output_token: str,
+        route_legacy: list[str],
+        custom_nonce: Nonce,
+    ):
+        _route_legacy = route_legacy.copy()
+        if is_same_address(input_token, ETH_ADDRESS):
+            _route_legacy[0] = WETH_ADDRESS
+        if is_same_address(output_token, ETH_ADDRESS):
+            _route_legacy[-1] = WETH_ADDRESS
+        input_token_balance0 = await client_fresh.get_token_balance(input_token)  # type: ignore [arg-type]
+        output_token_balance0 = await client_fresh.get_token_balance(output_token)  # type: ignore [arg-type]
+        qtycap = await client_legacy_v2_fresh.get_price_input(
+            input_token,  # type: ignore[arg-type]
+            output_token,  # type: ignore[arg-type]
+            qty,
+            route=_route_legacy,  # type: ignore[arg-type]
+        )
+        tx = await client_fresh.make_swap_input(
+            input_token,
+            output_token,
+            qty,
+            qtycap,
+            route_legacy=route_legacy,
+            custom_nonce=custom_nonce,
+        )
+        assert tx
+
+        tx_receipt = await client_fresh.w3.eth.wait_for_transaction_receipt(
+            tx, timeout=RECEIPT_TIMEOUT
+        )
+        assert tx_receipt["status"], (
+            f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
+        )
+        input_token_balance1 = await client_fresh.get_token_balance(input_token)  # type: ignore [arg-type]
+        output_token_balance1 = await client_fresh.get_token_balance(output_token)  # type: ignore [arg-type]
+        input_token_balance_delta = input_token_balance1 - input_token_balance0
+        output_token_balance_delta = output_token_balance0 - output_token_balance1
+        assert input_token_balance_delta == qty
+        assert output_token_balance_delta >= int(
+            (1 - client_fresh.max_slippage) * qtycap
+        )
+        weth_balance = await client_fresh.get_token_balance(WETH_ADDRESS)
+        assert weth_balance == 0
 
     # ------ Liquidity --------------------------------------------------------------------
 
