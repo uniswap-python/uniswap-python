@@ -125,8 +125,8 @@ def client(web3: AsyncWeb3, anvil: AnvilInstance) -> AsyncUniswap4:
 
 
 @pytest.fixture(scope="module")
-def client_fresh(web3_fresh: AsyncWeb3, anvil_fresh: AnvilInstance) -> AsyncUniswap4:
-    w3 = Web3(Web3.HTTPProvider(anvil_fresh.provider, request_kwargs={"timeout": 30}))
+def client_fresh(web3: AsyncWeb3, anvil: AnvilInstance) -> AsyncUniswap4:
+    w3 = Web3(Web3.HTTPProvider(anvil.provider, request_kwargs={"timeout": 30}))
     acc = w3.eth.account.create()
     assert w3.eth.get_code(acc.address) == b""
     balance = hex(w3.to_wei(1000, "ether"))
@@ -134,19 +134,17 @@ def client_fresh(web3_fresh: AsyncWeb3, anvil_fresh: AnvilInstance) -> AsyncUnis
     return AsyncUniswap4(
         acc.address,
         acc.key,
-        web3=web3_fresh,
+        web3=web3,
         gas_limit=5_000_000,
     )
 
 
 @pytest.fixture(scope="module")
-def client_legacy_v2_fresh(
-    web3_fresh: AsyncWeb3, anvil_fresh: AnvilInstance
-) -> AsyncUniswap:
+def client_legacy_v2_fresh(web3: AsyncWeb3, anvil: AnvilInstance) -> AsyncUniswap:
     return AsyncUniswap(
-        anvil_fresh.eth_address,
-        anvil_fresh.eth_privkey,
-        web3=web3_fresh,
+        anvil.eth_address,
+        anvil.eth_privkey,
+        web3=web3,
         version=2,
     )
 

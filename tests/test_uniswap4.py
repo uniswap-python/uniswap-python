@@ -116,26 +116,26 @@ def client(web3: Web3, anvil: AnvilInstance) -> Uniswap4:
 
 
 @pytest.fixture(scope="module")
-def client_fresh(web3_fresh: Web3, anvil_fresh: AnvilInstance) -> Uniswap4:
-    acc = web3_fresh.eth.account.create()
-    assert web3_fresh.eth.get_code(acc.address) == b""
-    w3 = Web3(Web3.HTTPProvider(anvil_fresh.provider))
+def client_fresh(web3: Web3, anvil: AnvilInstance) -> Uniswap4:
+    acc = web3.eth.account.create()
+    assert web3.eth.get_code(acc.address) == b""
+    w3 = Web3(Web3.HTTPProvider(anvil.provider))
     balance = hex(w3.to_wei(1000, "ether"))
     w3.provider.make_request(RPCEndpoint("anvil_setBalance"), [acc.address, balance])
     return Uniswap4(
         acc.address,
         acc.key,
-        web3=web3_fresh,
+        web3=web3,
         gas_limit=5_000_000,
     )
 
 
 @pytest.fixture(scope="module")
-def client_legacy_v2_fresh(web3_fresh: Web3, anvil_fresh: AnvilInstance) -> Uniswap:
+def client_legacy_v2_fresh(web3: Web3, anvil: AnvilInstance) -> Uniswap:
     return Uniswap(
-        anvil_fresh.eth_address,
-        anvil_fresh.eth_privkey,
-        web3=web3_fresh,
+        anvil.eth_address,
+        anvil.eth_privkey,
+        web3=web3,
         version=2,
     )
 
