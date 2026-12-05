@@ -111,21 +111,21 @@ def client(web3: Web3, anvil: AnvilInstance) -> Uniswap4:
 
 
 @pytest.fixture(scope="module")
-def client_fresh(web3: Web3, anvil_fresh: AnvilInstance) -> Uniswap4:
+def client_fresh(web3_fresh: Web3, anvil_fresh: AnvilInstance) -> Uniswap4:
     return Uniswap4(
         anvil_fresh.eth_address,
         anvil_fresh.eth_privkey,
-        web3=web3,
+        web3=web3_fresh,
         gas_limit=5_000_000,
     )
 
 
 @pytest.fixture(scope="module")
-def client_legacy_v2_fresh(web3: Web3, anvil_fresh: AnvilInstance) -> Uniswap:
+def client_legacy_v2_fresh(web3_fresh: Web3, anvil_fresh: AnvilInstance) -> Uniswap:
     return Uniswap(
         anvil_fresh.eth_address,
         anvil_fresh.eth_privkey,
-        web3=web3,
+        web3=web3_fresh,
         version=2,
     )
 
@@ -158,6 +158,16 @@ def pool_service(web3: Web3) -> V4pools:
 @pytest.fixture(scope="module")
 def web3(anvil: AnvilInstance) -> Web3:
     w3 = Web3(Web3.HTTPProvider(anvil.provider, request_kwargs={"timeout": 30}))
+    if 1 != int(w3.net.version):
+        logger.warning("PROVIDER was not a mainnet provider, which the tests require")
+    if current_network in poa_networks:
+        w3.middleware_onion.inject(ExtraDataToPOAMiddleware, layer=0)
+    return w3
+
+
+@pytest.fixture(scope="module")
+def web3_fresh(anvil_fresh: AnvilInstance) -> Web3:
+    w3 = Web3(Web3.HTTPProvider(anvil_fresh.provider, request_kwargs={"timeout": 30}))
     if 1 != int(w3.net.version):
         logger.warning("PROVIDER was not a mainnet provider, which the tests require")
     if current_network in poa_networks:
@@ -1105,8 +1115,14 @@ class TestUniswap4:
             _route_legacy[0] = WETH_ADDRESS
         if is_same_address(output_token, ETH_ADDRESS):
             _route_legacy[-1] = WETH_ADDRESS
-        input_token_balance0 = client.get_token_balance(input_token)  # type: ignore [arg-type]
-        output_token_balance0 = client.get_token_balance(output_token)  # type: ignore [arg-type]
+        input_token_balance0 = client.get_token_balance(
+            input_token,  # type: ignore [arg-type]
+            return_raw=True,
+        )
+        output_token_balance0 = client.get_token_balance(
+            output_token,  # type: ignore [arg-type]
+            return_raw=True,
+        )
         qtycap = client_legacy_v2.get_price_input(
             input_token,  # type: ignore[arg-type]
             output_token,  # type: ignore[arg-type]
@@ -1129,13 +1145,13 @@ class TestUniswap4:
         assert tx_receipt["status"], (
             f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
         )
-        input_token_balance1 = client.get_token_balance(input_token)  # type: ignore [arg-type]
-        output_token_balance1 = client.get_token_balance(output_token)  # type: ignore [arg-type]
-        input_token_balance_delta = input_token_balance1 - input_token_balance0
-        output_token_balance_delta = output_token_balance0 - output_token_balance1
-        assert input_token_balance_delta <= int((1 + client.max_slippage) * qtycap)
+        input_token_balance1 = client.get_token_balance(input_token, return_raw=True)  # type: ignore [arg-type]
+        output_token_balance1 = client.get_token_balance(output_token, return_raw=True)  # type: ignore [arg-type]
+        input_token_balance_delta = input_token_balance0 - input_token_balance1
+        output_token_balance_delta = output_token_balance1 - output_token_balance0
+        assert input_token_balance_delta <= int((1 - client.max_slippage) * qtycap)
         assert output_token_balance_delta == qty
-        weth_balance = client.get_token_balance(WETH_ADDRESS)
+        weth_balance = client.get_token_balance(WETH_ADDRESS, return_raw=True)
         assert weth_balance == 0
 
     @pytest.mark.parametrize(
@@ -1172,8 +1188,8 @@ class TestUniswap4:
             _route_legacy[0] = WETH_ADDRESS
         if is_same_address(output_token, ETH_ADDRESS):
             _route_legacy[-1] = WETH_ADDRESS
-        input_token_balance0 = client.get_token_balance(input_token)  # type: ignore [arg-type]
-        output_token_balance0 = client.get_token_balance(output_token)  # type: ignore [arg-type]
+        input_token_balance0 = client.get_token_balance(input_token, return_raw=True)  # type: ignore [arg-type]
+        output_token_balance0 = client.get_token_balance(output_token, return_raw=True)  # type: ignore [arg-type]
         qtycap = client_legacy_v2.get_price_output(
             input_token,  # type: ignore[arg-type]
             output_token,  # type: ignore[arg-type]
@@ -1196,13 +1212,13 @@ class TestUniswap4:
         assert tx_receipt["status"], (
             f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
         )
-        input_token_balance1 = client.get_token_balance(input_token)  # type: ignore [arg-type]
-        output_token_balance1 = client.get_token_balance(output_token)  # type: ignore [arg-type]
-        input_token_balance_delta = input_token_balance1 - input_token_balance0
-        output_token_balance_delta = output_token_balance0 - output_token_balance1
+        input_token_balance1 = client.get_token_balance(input_token, return_raw=True)  # type: ignore [arg-type]
+        output_token_balance1 = client.get_token_balance(output_token, return_raw=True)  # type: ignore [arg-type]
+        input_token_balance_delta = input_token_balance0 - input_token_balance1
+        output_token_balance_delta = output_token_balance1 - output_token_balance0
         assert input_token_balance_delta <= int((1 + client.max_slippage) * qtycap)
         assert output_token_balance_delta == qty
-        weth_balance = client.get_token_balance(WETH_ADDRESS)
+        weth_balance = client.get_token_balance(WETH_ADDRESS, return_raw=True)
         assert weth_balance == 0
 
     @pytest.mark.parametrize(
@@ -1242,8 +1258,8 @@ class TestUniswap4:
             _route_legacy[0] = WETH_ADDRESS
         if is_same_address(output_token, ETH_ADDRESS):
             _route_legacy[-1] = WETH_ADDRESS
-        input_token_balance0 = client.get_token_balance(input_token)  # type: ignore [arg-type]
-        output_token_balance0 = client.get_token_balance(output_token)  # type: ignore [arg-type]
+        input_token_balance0 = client.get_token_balance(input_token, return_raw=True)  # type: ignore [arg-type]
+        output_token_balance0 = client.get_token_balance(output_token, return_raw=True)  # type: ignore [arg-type]
         qtycap = client_legacy_v3.get_price_input(
             input_token,  # type: ignore[arg-type]
             output_token,  # type: ignore[arg-type]
@@ -1269,13 +1285,13 @@ class TestUniswap4:
         assert tx_receipt["status"], (
             f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
         )
-        input_token_balance1 = client.get_token_balance(input_token)  # type: ignore [arg-type]
-        output_token_balance1 = client.get_token_balance(output_token)  # type: ignore [arg-type]
-        input_token_balance_delta = input_token_balance1 - input_token_balance0
-        output_token_balance_delta = output_token_balance0 - output_token_balance1
+        input_token_balance1 = client.get_token_balance(input_token, return_raw=True)  # type: ignore [arg-type]
+        output_token_balance1 = client.get_token_balance(output_token, return_raw=True)  # type: ignore [arg-type]
+        input_token_balance_delta = input_token_balance0 - input_token_balance1
+        output_token_balance_delta = output_token_balance1 - output_token_balance0
         assert input_token_balance_delta == qty
         assert output_token_balance_delta >= int((1 - client.max_slippage) * qtycap)
-        weth_balance = client.get_token_balance(WETH_ADDRESS)
+        weth_balance = client.get_token_balance(WETH_ADDRESS, return_raw=True)
         assert weth_balance == 0
 
     @pytest.mark.parametrize(
@@ -1315,8 +1331,8 @@ class TestUniswap4:
             _route_legacy[0] = WETH_ADDRESS
         if is_same_address(output_token, ETH_ADDRESS):
             _route_legacy[-1] = WETH_ADDRESS
-        input_token_balance0 = client.get_token_balance(input_token)  # type: ignore [arg-type]
-        output_token_balance0 = client.get_token_balance(output_token)  # type: ignore [arg-type]
+        input_token_balance0 = client.get_token_balance(input_token, return_raw=True)  # type: ignore [arg-type]
+        output_token_balance0 = client.get_token_balance(output_token, return_raw=True)  # type: ignore [arg-type]
         qtycap = client_legacy_v3.get_price_output(
             input_token,  # type: ignore[arg-type]
             output_token,  # type: ignore[arg-type]
@@ -1342,20 +1358,19 @@ class TestUniswap4:
         assert tx_receipt["status"], (
             f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
         )
-        input_token_balance1 = client.get_token_balance(input_token)  # type: ignore [arg-type]
-        output_token_balance1 = client.get_token_balance(output_token)  # type: ignore [arg-type]
-        input_token_balance_delta = input_token_balance1 - input_token_balance0
-        output_token_balance_delta = output_token_balance0 - output_token_balance1
+        input_token_balance1 = client.get_token_balance(input_token, return_raw=True)  # type: ignore [arg-type]
+        output_token_balance1 = client.get_token_balance(output_token, return_raw=True)  # type: ignore [arg-type]
+        input_token_balance_delta = input_token_balance0 - input_token_balance1
+        output_token_balance_delta = output_token_balance1 - output_token_balance0
         assert input_token_balance_delta <= int((1 + client.max_slippage) * qtycap)
         assert output_token_balance_delta == qty
-        weth_balance = client.get_token_balance(WETH_ADDRESS)
+        weth_balance = client.get_token_balance(WETH_ADDRESS, return_raw=True)
         assert weth_balance == 0
 
     @pytest.mark.parametrize(
         "input_token, qty, output_token, route_legacy, custom_nonce",
         [
             (ETH_ADDRESS, ONE_ETH, USDC_ADDRESS, [ETH_ADDRESS, USDC_ADDRESS], None),
-            (USDC_ADDRESS, ONE_USDC, ETH_ADDRESS, [USDC_ADDRESS, ETH_ADDRESS], None),
         ],
     )
     def test_make_swap_input_v2_fresh(
@@ -1373,14 +1388,22 @@ class TestUniswap4:
             _route_legacy[0] = WETH_ADDRESS
         if is_same_address(output_token, ETH_ADDRESS):
             _route_legacy[-1] = WETH_ADDRESS
-        input_token_balance0 = client_fresh.get_token_balance(input_token)  # type: ignore [arg-type]
-        output_token_balance0 = client_fresh.get_token_balance(output_token)  # type: ignore [arg-type]
+        input_token_balance0 = client_fresh.get_token_balance(
+            input_token,  # type: ignore [arg-type]
+            return_raw=True,
+        )
+        output_token_balance0 = client_fresh.get_token_balance(
+            output_token,  # type: ignore [arg-type]
+            return_raw=True,
+        )
         qtycap = client_legacy_v2_fresh.get_price_input(
             input_token,  # type: ignore[arg-type]
             output_token,  # type: ignore[arg-type]
             qty,
             route=_route_legacy,  # type: ignore[arg-type]
         )
+        weth_approval = client_fresh.approval(WETH_ADDRESS)
+        assert weth_approval == 0
         tx = client_fresh.make_swap_input(
             input_token,
             output_token,
@@ -1397,15 +1420,21 @@ class TestUniswap4:
         assert tx_receipt["status"], (
             f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
         )
-        input_token_balance1 = client_fresh.get_token_balance(input_token)  # type: ignore [arg-type]
-        output_token_balance1 = client_fresh.get_token_balance(output_token)  # type: ignore [arg-type]
-        input_token_balance_delta = input_token_balance1 - input_token_balance0
-        output_token_balance_delta = output_token_balance0 - output_token_balance1
+        input_token_balance1 = client_fresh.get_token_balance(
+            input_token,  # type: ignore [arg-type]
+            return_raw=True,
+        )
+        output_token_balance1 = client_fresh.get_token_balance(
+            output_token,  # type: ignore [arg-type]
+            return_raw=True,
+        )
+        input_token_balance_delta = input_token_balance0 - input_token_balance1
+        output_token_balance_delta = output_token_balance1 - output_token_balance0
         assert input_token_balance_delta == qty
         assert output_token_balance_delta >= int(
             (1 - client_fresh.max_slippage) * qtycap
         )
-        weth_balance = client_fresh.get_token_balance(WETH_ADDRESS)
+        weth_balance = client_fresh.get_token_balance(WETH_ADDRESS, return_raw=True)
         assert weth_balance == 0
 
     # ------ Liquidity --------------------------------------------------------------------

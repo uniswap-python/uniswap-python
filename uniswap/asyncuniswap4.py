@@ -3856,20 +3856,26 @@ class AsyncUniswap4:
             symbol = str(_symbol)
         return ERC20Token(symbol, address, name, decimals)
 
-    async def get_token_balance(self, erc20: AddressLike) -> Decimal:
+    async def get_token_balance(
+        self, erc20: AddressLike, return_raw: bool = False
+    ) -> Decimal | int:
         """Get the balance of an ERC20 token for your address."""
         if is_same_address(erc20, ETH_ADDRESS):
-            return await self.get_balance()
+            return await self.get_balance(return_raw=return_raw)
         contract = _load_contract(self.w3, abi_name="erc20", address=erc20)
         decimals: int = await contract.functions.decimals().call()
         balance: int = await contract.functions.balanceOf(self.address).call()
         return_balance: Decimal = Decimal(balance) / Decimal(10**decimals)
+        if return_raw:
+            return balance
         return return_balance
 
-    async def get_balance(self) -> Decimal:
+    async def get_balance(self, return_raw: bool = False) -> Decimal | int:
         """Get the balance of ETH for your address."""
         balance: int = await self.w3.eth.get_balance(self.address)
         return_balance: Decimal = Decimal(balance) / Decimal(10**18)
+        if return_raw:
+            return balance
         return return_balance
 
     def load_contract_with_abi(
