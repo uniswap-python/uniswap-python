@@ -13,7 +13,7 @@ from web3 import Web3
 from web3.middleware import ExtraDataToPOAMiddleware
 from web3.types import Nonce
 
-from uniswap import Uniswap4
+from uniswap import Uniswap, Uniswap4
 from uniswap.constants import (
     ETH_ADDRESS,
     ZERO_HOOK,
@@ -107,6 +107,26 @@ def client(web3: Web3, anvil: AnvilInstance) -> Uniswap4:
         anvil.eth_privkey,
         web3=web3,
         gas_limit=5_000_000,
+    )
+
+
+@pytest.fixture(scope="module")
+def client_legacy_V2(web3: Web3, anvil: AnvilInstance) -> Uniswap:
+    return Uniswap(
+        anvil.eth_address,
+        anvil.eth_privkey,
+        web3=web3,
+        version=2,
+    )
+
+
+@pytest.fixture(scope="module")
+def client_legacy_V3(web3: Web3, anvil: AnvilInstance) -> Uniswap:
+    return Uniswap(
+        anvil.eth_address,
+        anvil.eth_privkey,
+        web3=web3,
+        version=3,
     )
 
 
@@ -996,6 +1016,7 @@ class TestUniswap4:
     def test_make_swap_input_v2(
         self,
         client: Uniswap4,
+        client_legacy_V2: Uniswap,
         input_token: str,
         qty: int,
         output_token: str,
@@ -1003,7 +1024,12 @@ class TestUniswap4:
         custom_nonce: Nonce,
     ):
 
-        qtycap = 1
+        qtycap = client_legacy_V2.get_price_input(
+            input_token,  # type: ignore[arg-type]
+            output_token,  # type: ignore[arg-type]
+            qty,
+            route=route_legacy,  # type: ignore[arg-type]
+        )
         tx = client.make_swap_input(
             input_token,
             output_token,
@@ -1024,19 +1050,38 @@ class TestUniswap4:
     @pytest.mark.parametrize(
         "input_token, qty, output_token, route_legacy, custom_nonce",
         [
-            (ETH_ADDRESS, ONE_USDC, USDC_ADDRESS, [ETH_ADDRESS, USDC_ADDRESS], None),
+            (
+                ETH_ADDRESS,
+                ONE_USDC,
+                USDC_ADDRESS,
+                [ETH_ADDRESS, USDC_ADDRESS],
+                None,
+            ),
+            (
+                USDC_ADDRESS,
+                ONE_ETH // 100,
+                ETH_ADDRESS,
+                [USDC_ADDRESS, ETH_ADDRESS],
+                None,
+            ),
         ],
     )
     def test_make_swap_output_v2(
         self,
         client: Uniswap4,
+        client_legacy_V2: Uniswap,
         input_token: str,
         qty: int,
         output_token: str,
         route_legacy: list[str],
         custom_nonce: Nonce,
     ):
-        qtycap = 10 * ONE_ETH - 1
+        qtycap = client_legacy_V2.get_price_output(
+            input_token,  # type: ignore[arg-type]
+            output_token,  # type: ignore[arg-type]
+            qty,
+            route=route_legacy,  # type: ignore[arg-type]
+        )
         tx = client.make_swap_output(
             input_token,
             output_token,
@@ -1078,6 +1123,7 @@ class TestUniswap4:
     def test_make_swap_input_v3(
         self,
         client: Uniswap4,
+        client_legacy_V3: Uniswap,
         input_token: str,
         qty: int,
         output_token: str,
@@ -1085,7 +1131,14 @@ class TestUniswap4:
         fees_legacy: list[int],
         custom_nonce: Nonce,
     ):
-        qtycap = 1
+        qtycap = client_legacy_V3.get_price_input(
+            input_token,  # type: ignore[arg-type]
+            output_token,  # type: ignore[arg-type]
+            qty,
+            fee=fees_legacy[0] if fees_legacy else None,
+            route=route_legacy,  # type: ignore[arg-type]
+            fees=fees_legacy,
+        )
         tx = client.make_swap_input(
             input_token,
             output_token,
@@ -1115,11 +1168,20 @@ class TestUniswap4:
                 [500],
                 None,
             ),
+            (
+                USDC_ADDRESS,
+                ONE_ETH // 100,
+                ETH_ADDRESS,
+                [USDC_ADDRESS, ETH_ADDRESS],
+                [500],
+                None,
+            ),
         ],
     )
     def test_make_swap_output_v3(
         self,
         client: Uniswap4,
+        client_legacy_V3: Uniswap,
         input_token: str,
         qty: int,
         output_token: str,
@@ -1127,7 +1189,14 @@ class TestUniswap4:
         fees_legacy: list[int],
         custom_nonce: Nonce,
     ):
-        qtycap = 10 * ONE_ETH - 1
+        qtycap = client_legacy_V3.get_price_output(
+            input_token,  # type: ignore[arg-type]
+            output_token,  # type: ignore[arg-type]
+            qty,
+            fee=fees_legacy[0] if fees_legacy else None,
+            route=route_legacy,  # type: ignore[arg-type]
+            fees=fees_legacy,
+        )
         tx = client.make_swap_output(
             input_token,
             output_token,
