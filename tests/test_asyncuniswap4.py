@@ -111,9 +111,9 @@ class AnvilInstance:
 
 @pytest.fixture(scope="module")
 def client(web3: AsyncWeb3, anvil: AnvilInstance) -> AsyncUniswap4:
-    acc = web3.eth.account.create()
-    assert web3.eth.get_code(acc.address) == b""
     w3 = Web3(Web3.HTTPProvider(anvil.provider, request_kwargs={"timeout": 30}))
+    acc = w3.eth.account.create()
+    assert w3.eth.get_code(acc.address) == b""
     balance = hex(w3.to_wei(1000, "ether"))
     w3.provider.make_request(RPCEndpoint("anvil_setBalance"), [acc.address, balance])
     return AsyncUniswap4(
@@ -126,9 +126,9 @@ def client(web3: AsyncWeb3, anvil: AnvilInstance) -> AsyncUniswap4:
 
 @pytest.fixture(scope="module")
 def client_fresh(web3_fresh: AsyncWeb3, anvil_fresh: AnvilInstance) -> AsyncUniswap4:
-    acc = web3_fresh.eth.account.create()
-    assert web3_fresh.eth.get_code(acc.address) == b""
     w3 = Web3(Web3.HTTPProvider(anvil_fresh.provider, request_kwargs={"timeout": 30}))
+    acc = w3.eth.account.create()
+    assert w3.eth.get_code(acc.address) == b""
     balance = hex(w3.to_wei(1000, "ether"))
     w3.provider.make_request(RPCEndpoint("anvil_setBalance"), [acc.address, balance])
     return AsyncUniswap4(
