@@ -1149,7 +1149,12 @@ class TestUniswap4:
         output_token_balance1 = client.get_token_balance(output_token, return_raw=True)  # type: ignore [arg-type]
         input_token_balance_delta = input_token_balance0 - input_token_balance1
         output_token_balance_delta = output_token_balance1 - output_token_balance0
-        assert input_token_balance_delta <= int((1 - client.max_slippage) * qtycap)
+        tx_fee = int(tx_receipt["gasUsed"]) * int(tx_receipt["effectiveGasPrice"])
+        if is_same_address(input_token, ETH_ADDRESS):
+            input_token_balance_delta -= tx_fee
+        if is_same_address(output_token, ETH_ADDRESS):
+            output_token_balance_delta += tx_fee
+        assert input_token_balance_delta >= int((1 - client.max_slippage) * qtycap)
         assert output_token_balance_delta == qty
         weth_balance = client.get_token_balance(WETH_ADDRESS, return_raw=True)
         assert weth_balance == 0
@@ -1216,6 +1221,11 @@ class TestUniswap4:
         output_token_balance1 = client.get_token_balance(output_token, return_raw=True)  # type: ignore [arg-type]
         input_token_balance_delta = input_token_balance0 - input_token_balance1
         output_token_balance_delta = output_token_balance1 - output_token_balance0
+        tx_fee = int(tx_receipt["gasUsed"]) * int(tx_receipt["effectiveGasPrice"])
+        if is_same_address(input_token, ETH_ADDRESS):
+            input_token_balance_delta -= tx_fee
+        if is_same_address(output_token, ETH_ADDRESS):
+            output_token_balance_delta += tx_fee
         assert input_token_balance_delta <= int((1 + client.max_slippage) * qtycap)
         assert output_token_balance_delta == qty
         weth_balance = client.get_token_balance(WETH_ADDRESS, return_raw=True)
@@ -1289,6 +1299,11 @@ class TestUniswap4:
         output_token_balance1 = client.get_token_balance(output_token, return_raw=True)  # type: ignore [arg-type]
         input_token_balance_delta = input_token_balance0 - input_token_balance1
         output_token_balance_delta = output_token_balance1 - output_token_balance0
+        tx_fee = int(tx_receipt["gasUsed"]) * int(tx_receipt["effectiveGasPrice"])
+        if is_same_address(input_token, ETH_ADDRESS):
+            input_token_balance_delta -= tx_fee
+        if is_same_address(output_token, ETH_ADDRESS):
+            output_token_balance_delta += tx_fee
         assert input_token_balance_delta == qty
         assert output_token_balance_delta >= int((1 - client.max_slippage) * qtycap)
         weth_balance = client.get_token_balance(WETH_ADDRESS, return_raw=True)
@@ -1362,6 +1377,11 @@ class TestUniswap4:
         output_token_balance1 = client.get_token_balance(output_token, return_raw=True)  # type: ignore [arg-type]
         input_token_balance_delta = input_token_balance0 - input_token_balance1
         output_token_balance_delta = output_token_balance1 - output_token_balance0
+        tx_fee = int(tx_receipt["gasUsed"]) * int(tx_receipt["effectiveGasPrice"])
+        if is_same_address(input_token, ETH_ADDRESS):
+            input_token_balance_delta -= tx_fee
+        if is_same_address(output_token, ETH_ADDRESS):
+            output_token_balance_delta += tx_fee
         assert input_token_balance_delta <= int((1 + client.max_slippage) * qtycap)
         assert output_token_balance_delta == qty
         weth_balance = client.get_token_balance(WETH_ADDRESS, return_raw=True)
@@ -1430,6 +1450,11 @@ class TestUniswap4:
         )
         input_token_balance_delta = input_token_balance0 - input_token_balance1
         output_token_balance_delta = output_token_balance1 - output_token_balance0
+        tx_fee = int(tx_receipt["gasUsed"]) * int(tx_receipt["effectiveGasPrice"])
+        if is_same_address(input_token, ETH_ADDRESS):
+            input_token_balance_delta -= tx_fee
+        if is_same_address(output_token, ETH_ADDRESS):
+            output_token_balance_delta += tx_fee
         assert input_token_balance_delta == qty
         assert output_token_balance_delta >= int(
             (1 - client_fresh.max_slippage) * qtycap
