@@ -10,17 +10,20 @@ from dataclasses import astuple, dataclass
 
 import pytest
 from web3 import Web3
-from web3.types import Nonce
+from web3.middleware import ExtraDataToPOAMiddleware
+from web3.types import Nonce, RPCEndpoint
 
-from uniswap import Uniswap4
+from uniswap import Uniswap, Uniswap4
 from uniswap.constants import (
     ETH_ADDRESS,
     ZERO_HOOK,
+    _netid_to_name,
     universal_router_commands,
     v4_actions,
 )
+from uniswap.tokens import get_decimals, get_pool_data, get_tokens
 from uniswap.types import AddressLike, PoolKey
-from uniswap.util import V4pools, _addr_to_str, _str_to_addr
+from uniswap.util import V4pools, _addr_to_str, _str_to_addr, is_same_address
 
 pytestmark = pytest.mark.skipif(
     os.getenv("UNISWAP_VERSION") != "4",
@@ -30,22 +33,47 @@ pytestmark = pytest.mark.skipif(
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
 
-RECEIPT_TIMEOUT = 5
+RECEIPT_TIMEOUT = 15
 
-ONE_ETH = 10**18
-ONE_USDT = 10**6
-ONE_USDC = 10**6
-ETH_DECIMALS = 18
-USDT_DECIMALS = 6
-USDC_DECIMALS = 6
-USDC_ADDRESS = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
-USDT_ADDRESS = "0xdAC17F958D2ee523a2206206994597C13D831ec7"
-ETH_USDC_FEE = 500
-ETH_USDC_TICK_SPACING = 10
-USDC_USDT_FEE = 10
-USDC_USDT_TICK_SPACING = 1
+networks = [
+    "mainnet",
+    "unichain",
+    "arbitrum",
+    "optimism",
+    "base",
+    "polygon",
+    "ink",
+    "soneium",
+    "avalanche",
+    "bnb",
+    "monad",
+    "robinhood",
+]
+fast_networks = ["mainnet", "arbitrum"]
+poa_networks: list[str] = []
+current_network = os.environ.get("NETWORK")
+if current_network is None or current_network not in networks:
+    pytest.skip(
+        f"NETWORK environment variable must be set to one of {networks}",
+        allow_module_level=True,
+    )
+tokens = get_tokens(current_network)
+decimals = get_decimals(current_network)
+pool_data = get_pool_data(current_network)
 
-TOKEN_ID = 1
+ETH_DECIMALS = decimals["ETH"]
+USDT_DECIMALS = decimals["USDT"]
+USDC_DECIMALS = decimals["USDC"]
+ONE_ETH = 10**ETH_DECIMALS
+ONE_USDT = 10**USDT_DECIMALS
+ONE_USDC = 10**USDC_DECIMALS
+USDC_ADDRESS = tokens["USDC"]
+USDT_ADDRESS = tokens["USDT"]
+WETH_ADDRESS = tokens["WETH"]
+ETH_USDC_FEE = pool_data["ETH_USDC"][0]
+ETH_USDC_TICK_SPACING = pool_data["ETH_USDC"][1]
+USDC_USDT_FEE = pool_data["USDC_USDT"][0]
+USDC_USDT_TICK_SPACING = pool_data["USDC_USDT"][1]
 
 eth_usdc_poolkey: PoolKey = PoolKey(
     currency0=ETH_ADDRESS,  # ETH
@@ -74,11 +102,61 @@ class AnvilInstance:
 
 @pytest.fixture(scope="module")
 def client(web3: Web3, anvil: AnvilInstance) -> Uniswap4:
+    acc = web3.eth.account.create()
+    assert web3.eth.get_code(acc.address) == b""
+    w3 = Web3(Web3.HTTPProvider(anvil.provider))
+    balance = hex(w3.to_wei(1000, "ether"))
+    w3.provider.make_request(RPCEndpoint("anvil_setBalance"), [acc.address, balance])
     return Uniswap4(
+        acc.address,
+        acc.key,
+        web3=web3,
+        gas_limit=5_000_000,
+    )
+
+
+@pytest.fixture(scope="module")
+def client_fresh(web3_fresh: Web3, anvil_fresh: AnvilInstance) -> Uniswap4:
+    acc = web3_fresh.eth.account.create()
+    assert web3_fresh.eth.get_code(acc.address) == b""
+    w3 = Web3(Web3.HTTPProvider(anvil_fresh.provider))
+    balance = hex(w3.to_wei(1000, "ether"))
+    w3.provider.make_request(RPCEndpoint("anvil_setBalance"), [acc.address, balance])
+    return Uniswap4(
+        acc.address,
+        acc.key,
+        web3=web3_fresh,
+        gas_limit=5_000_000,
+    )
+
+
+@pytest.fixture(scope="module")
+def client_legacy_v2_fresh(web3_fresh: Web3, anvil_fresh: AnvilInstance) -> Uniswap:
+    return Uniswap(
+        anvil_fresh.eth_address,
+        anvil_fresh.eth_privkey,
+        web3=web3_fresh,
+        version=2,
+    )
+
+
+@pytest.fixture(scope="module")
+def client_legacy_v2(web3: Web3, anvil: AnvilInstance) -> Uniswap:
+    return Uniswap(
         anvil.eth_address,
         anvil.eth_privkey,
         web3=web3,
-        gas_limit=500_000,
+        version=2,
+    )
+
+
+@pytest.fixture(scope="module")
+def client_legacy_v3(web3: Web3, anvil: AnvilInstance) -> Uniswap:
+    return Uniswap(
+        anvil.eth_address,
+        anvil.eth_privkey,
+        web3=web3,
+        version=3,
     )
 
 
@@ -92,6 +170,18 @@ def web3(anvil: AnvilInstance) -> Web3:
     w3 = Web3(Web3.HTTPProvider(anvil.provider, request_kwargs={"timeout": 30}))
     if 1 != int(w3.net.version):
         logger.warning("PROVIDER was not a mainnet provider, which the tests require")
+    if current_network in poa_networks:
+        w3.middleware_onion.inject(ExtraDataToPOAMiddleware, layer=0)
+    return w3
+
+
+@pytest.fixture(scope="module")
+def web3_fresh(anvil_fresh: AnvilInstance) -> Web3:
+    w3 = Web3(Web3.HTTPProvider(anvil_fresh.provider, request_kwargs={"timeout": 30}))
+    if 1 != int(w3.net.version):
+        logger.warning("PROVIDER was not a mainnet provider, which the tests require")
+    if current_network in poa_networks:
+        w3.middleware_onion.inject(ExtraDataToPOAMiddleware, layer=0)
     return w3
 
 
@@ -105,20 +195,88 @@ def anvil() -> Generator[AnvilInstance, None, None]:
             "PROVIDER was not set, you need to set it to a mainnet provider (such as Infura) so that we can fork off our testnet"
         )
 
-    port = 10998
+    port = 10998 - int(networks.index(os.environ["NETWORK"]))
     defaultGasPrice = 100_000_000_000  # 100 gwei
+    chain_id: int = list(_netid_to_name.keys())[
+        list(_netid_to_name.values()).index(str(current_network))
+    ]
+    anvil_with_params = f"""anvil
+            --port {port}
+            --chain-id {chain_id}
+            --fork-url {os.environ["PROVIDER"]}
+            --gas-price {defaultGasPrice}
+            """.replace("\n", " ")
+    if os.environ["NETWORK"] not in fast_networks:
+        anvil_with_params += """
+                        --compute-units-per-second 100
+                        --fork-retry-backoff 2000
+                        --retries 10
+                        --fork-block-number -10
+                        """.replace("\n", " ")
     p = subprocess.Popen(
-        f"""anvil
-        --port {port}
-        --chain-id 1
-        --fork-url {os.environ["PROVIDER"]}
-        --gas-price {defaultGasPrice}
-        """.replace("\n", " "),
+        anvil_with_params,
         shell=True,
     )
     # Address #1 when anvil is run with `--wallet.seed test`, it starts with 1000 ETH
     eth_address = "0xa0Ee7A142d267C1f36714E4a8F75612F20a79720"
     eth_privkey = "0x2a871d0798f97d79848a013d4936a73bf4cc922c825d33c1cf7073dff6d409c6"
+    # Poll until Anvil accepts connections. Fail immediately if the process
+    # exits (for example a genesis failure), rather than waiting out the deadline.
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        if p.poll() is not None:
+            raise RuntimeError(
+                f"Anvil exited before listening on port {port} (code {p.returncode})"
+            )
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=1):
+                break
+        except OSError:
+            time.sleep(0.5)
+    else:
+        p.kill()
+        p.wait()
+        raise RuntimeError(f"Anvil did not start on port {port} within 60s")
+    yield AnvilInstance(f"http://127.0.0.1:{port}", eth_address, eth_privkey)
+    p.kill()
+    p.wait()
+
+
+@pytest.fixture(scope="module")
+def anvil_fresh() -> Generator[AnvilInstance, None, None]:
+    """Fixture that runs anvil which has forked off mainnet"""
+    if not shutil.which("anvil"):
+        raise ValueError("anvil was not found in PATH")
+    if "PROVIDER" not in os.environ:
+        raise ValueError(
+            "PROVIDER was not set, you need to set it to a mainnet provider (such as Infura) so that we can fork off our testnet"
+        )
+
+    port = 9998 - int(networks.index(os.environ["NETWORK"]))
+    defaultGasPrice = 100_000_000_000  # 100 gwei
+    chain_id: int = list(_netid_to_name.keys())[
+        list(_netid_to_name.values()).index(str(current_network))
+    ]
+    anvil_with_params = f"""anvil
+            --port {port}
+            --chain-id {chain_id}
+            --fork-url {os.environ["PROVIDER"]}
+            --gas-price {defaultGasPrice}
+            """.replace("\n", " ")
+    if os.environ["NETWORK"] not in fast_networks:
+        anvil_with_params += """
+                        --compute-units-per-second 100
+                        --fork-retry-backoff 2000
+                        --retries 10
+                        --fork-block-number -10
+                        """.replace("\n", " ")
+    p = subprocess.Popen(
+        anvil_with_params,
+        shell=True,
+    )
+    # Address #1 when anvil is run with `--wallet.seed test`, it starts with 1000 ETH
+    eth_address = "0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f"
+    eth_privkey = "0xdbda1821b80551c9d65939329250298aa3472ba22feea921c0cf5d620ea67b97"
     # Poll until Anvil accepts connections. Fail immediately if the process
     # exits (for example a genesis failure), rather than waiting out the deadline.
     deadline = time.monotonic() + 60
@@ -157,6 +315,7 @@ class TestUniswap4:
         "token, max_approval, delay_interval",
         [
             (USDC_ADDRESS, None, 7),
+            (WETH_ADDRESS, None, 1),
             (USDT_ADDRESS, 1_000_000 * ONE_USDT, 1),
         ],
     )
@@ -944,6 +1103,375 @@ class TestUniswap4:
             f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
         )
 
+    @pytest.mark.parametrize(
+        "input_token, qty, output_token, route_legacy, custom_nonce",
+        [
+            (ETH_ADDRESS, ONE_ETH, USDC_ADDRESS, [ETH_ADDRESS, USDC_ADDRESS], None),
+            (USDC_ADDRESS, ONE_USDC, ETH_ADDRESS, [USDC_ADDRESS, ETH_ADDRESS], None),
+        ],
+    )
+    def test_make_swap_input_v2(
+        self,
+        client: Uniswap4,
+        client_legacy_v2: Uniswap,
+        input_token: str,
+        qty: int,
+        output_token: str,
+        route_legacy: list[str],
+        custom_nonce: Nonce,
+    ):
+        _route_legacy = route_legacy.copy()
+        if is_same_address(input_token, ETH_ADDRESS):
+            _route_legacy[0] = WETH_ADDRESS
+        if is_same_address(output_token, ETH_ADDRESS):
+            _route_legacy[-1] = WETH_ADDRESS
+        input_token_balance0 = client.get_token_balance(
+            input_token,  # type: ignore [arg-type]
+            return_raw=True,
+        )
+        output_token_balance0 = client.get_token_balance(
+            output_token,  # type: ignore [arg-type]
+            return_raw=True,
+        )
+        qtycap = client_legacy_v2.get_price_input(
+            input_token,  # type: ignore[arg-type]
+            output_token,  # type: ignore[arg-type]
+            qty,
+            route=_route_legacy,  # type: ignore[arg-type]
+        )
+        tx = client.make_swap_input(
+            input_token,
+            output_token,
+            qty,
+            qtycap,
+            route_legacy=route_legacy,
+            custom_nonce=custom_nonce,
+        )
+        assert tx
+
+        tx_receipt = client.w3.eth.wait_for_transaction_receipt(
+            tx, timeout=RECEIPT_TIMEOUT
+        )
+        assert tx_receipt["status"], (
+            f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
+        )
+        input_token_balance1 = client.get_token_balance(input_token, return_raw=True)  # type: ignore [arg-type]
+        output_token_balance1 = client.get_token_balance(output_token, return_raw=True)  # type: ignore [arg-type]
+        input_token_balance_delta = input_token_balance0 - input_token_balance1
+        output_token_balance_delta = output_token_balance1 - output_token_balance0
+        tx_fee = int(tx_receipt["gasUsed"]) * int(tx_receipt["effectiveGasPrice"])
+        if is_same_address(input_token, ETH_ADDRESS):
+            input_token_balance_delta -= tx_fee
+        if is_same_address(output_token, ETH_ADDRESS):
+            output_token_balance_delta += tx_fee
+        assert input_token_balance_delta == qty
+        assert output_token_balance_delta >= int((1 - client.max_slippage) * qtycap)
+        weth_balance = client.get_token_balance(WETH_ADDRESS, return_raw=True)
+        assert weth_balance == 0
+
+    @pytest.mark.parametrize(
+        "input_token, qty, output_token, route_legacy, custom_nonce",
+        [
+            (
+                ETH_ADDRESS,
+                ONE_USDC,
+                USDC_ADDRESS,
+                [ETH_ADDRESS, USDC_ADDRESS],
+                None,
+            ),
+            (
+                USDC_ADDRESS,
+                ONE_ETH // 100,
+                ETH_ADDRESS,
+                [USDC_ADDRESS, ETH_ADDRESS],
+                None,
+            ),
+        ],
+    )
+    def test_make_swap_output_v2(
+        self,
+        client: Uniswap4,
+        client_legacy_v2: Uniswap,
+        input_token: str,
+        qty: int,
+        output_token: str,
+        route_legacy: list[str],
+        custom_nonce: Nonce,
+    ):
+        _route_legacy = route_legacy.copy()
+        if is_same_address(input_token, ETH_ADDRESS):
+            _route_legacy[0] = WETH_ADDRESS
+        if is_same_address(output_token, ETH_ADDRESS):
+            _route_legacy[-1] = WETH_ADDRESS
+        input_token_balance0 = client.get_token_balance(input_token, return_raw=True)  # type: ignore [arg-type]
+        output_token_balance0 = client.get_token_balance(output_token, return_raw=True)  # type: ignore [arg-type]
+        qtycap = client_legacy_v2.get_price_output(
+            input_token,  # type: ignore[arg-type]
+            output_token,  # type: ignore[arg-type]
+            qty,
+            route=_route_legacy,  # type: ignore[arg-type]
+        )
+        tx = client.make_swap_output(
+            input_token,
+            output_token,
+            qty,
+            qtycap,
+            route_legacy=route_legacy,
+            custom_nonce=custom_nonce,
+        )
+        assert tx
+
+        tx_receipt = client.w3.eth.wait_for_transaction_receipt(
+            tx, timeout=RECEIPT_TIMEOUT
+        )
+        assert tx_receipt["status"], (
+            f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
+        )
+        input_token_balance1 = client.get_token_balance(input_token, return_raw=True)  # type: ignore [arg-type]
+        output_token_balance1 = client.get_token_balance(output_token, return_raw=True)  # type: ignore [arg-type]
+        input_token_balance_delta = input_token_balance0 - input_token_balance1
+        output_token_balance_delta = output_token_balance1 - output_token_balance0
+        tx_fee = int(tx_receipt["gasUsed"]) * int(tx_receipt["effectiveGasPrice"])
+        if is_same_address(input_token, ETH_ADDRESS):
+            input_token_balance_delta -= tx_fee
+        if is_same_address(output_token, ETH_ADDRESS):
+            output_token_balance_delta += tx_fee
+        assert input_token_balance_delta <= int((1 + client.max_slippage) * qtycap)
+        assert output_token_balance_delta >= qty
+        weth_balance = client.get_token_balance(WETH_ADDRESS, return_raw=True)
+        assert weth_balance == 0
+
+    @pytest.mark.parametrize(
+        "input_token, qty, output_token, route_legacy, fees_legacy, custom_nonce",
+        [
+            (
+                ETH_ADDRESS,
+                ONE_ETH,
+                USDC_ADDRESS,
+                [ETH_ADDRESS, USDC_ADDRESS],
+                [500],
+                None,
+            ),
+            (
+                USDC_ADDRESS,
+                ONE_USDC,
+                ETH_ADDRESS,
+                [USDC_ADDRESS, ETH_ADDRESS],
+                [500],
+                None,
+            ),
+        ],
+    )
+    def test_make_swap_input_v3(
+        self,
+        client: Uniswap4,
+        client_legacy_v3: Uniswap,
+        input_token: str,
+        qty: int,
+        output_token: str,
+        route_legacy: list[str],
+        fees_legacy: list[int],
+        custom_nonce: Nonce,
+    ):
+        _route_legacy = route_legacy.copy()
+        if is_same_address(input_token, ETH_ADDRESS):
+            _route_legacy[0] = WETH_ADDRESS
+        if is_same_address(output_token, ETH_ADDRESS):
+            _route_legacy[-1] = WETH_ADDRESS
+        input_token_balance0 = client.get_token_balance(input_token, return_raw=True)  # type: ignore [arg-type]
+        output_token_balance0 = client.get_token_balance(output_token, return_raw=True)  # type: ignore [arg-type]
+        qtycap = client_legacy_v3.get_price_input(
+            input_token,  # type: ignore[arg-type]
+            output_token,  # type: ignore[arg-type]
+            qty,
+            fee=fees_legacy[0] if fees_legacy else None,
+            route=_route_legacy,  # type: ignore[arg-type]
+            fees=fees_legacy,
+        )
+        tx = client.make_swap_input(
+            input_token,
+            output_token,
+            qty,
+            qtycap,
+            route_legacy=route_legacy,
+            fees_legacy=fees_legacy,
+            custom_nonce=custom_nonce,
+        )
+        assert tx
+
+        tx_receipt = client.w3.eth.wait_for_transaction_receipt(
+            tx, timeout=RECEIPT_TIMEOUT
+        )
+        assert tx_receipt["status"], (
+            f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
+        )
+        input_token_balance1 = client.get_token_balance(input_token, return_raw=True)  # type: ignore [arg-type]
+        output_token_balance1 = client.get_token_balance(output_token, return_raw=True)  # type: ignore [arg-type]
+        input_token_balance_delta = input_token_balance0 - input_token_balance1
+        output_token_balance_delta = output_token_balance1 - output_token_balance0
+        tx_fee = int(tx_receipt["gasUsed"]) * int(tx_receipt["effectiveGasPrice"])
+        if is_same_address(input_token, ETH_ADDRESS):
+            input_token_balance_delta -= tx_fee
+        if is_same_address(output_token, ETH_ADDRESS):
+            output_token_balance_delta += tx_fee
+        assert input_token_balance_delta == qty
+        assert output_token_balance_delta >= int((1 - client.max_slippage) * qtycap)
+        weth_balance = client.get_token_balance(WETH_ADDRESS, return_raw=True)
+        assert weth_balance == 0
+
+    @pytest.mark.parametrize(
+        "input_token, qty, output_token, route_legacy, fees_legacy, custom_nonce",
+        [
+            (
+                ETH_ADDRESS,
+                ONE_USDC,
+                USDC_ADDRESS,
+                [ETH_ADDRESS, USDC_ADDRESS],
+                [500],
+                None,
+            ),
+            (
+                USDC_ADDRESS,
+                ONE_ETH // 100,
+                ETH_ADDRESS,
+                [USDC_ADDRESS, ETH_ADDRESS],
+                [500],
+                None,
+            ),
+        ],
+    )
+    def test_make_swap_output_v3(
+        self,
+        client: Uniswap4,
+        client_legacy_v3: Uniswap,
+        input_token: str,
+        qty: int,
+        output_token: str,
+        route_legacy: list[str],
+        fees_legacy: list[int],
+        custom_nonce: Nonce,
+    ):
+        _route_legacy = route_legacy.copy()
+        if is_same_address(input_token, ETH_ADDRESS):
+            _route_legacy[0] = WETH_ADDRESS
+        if is_same_address(output_token, ETH_ADDRESS):
+            _route_legacy[-1] = WETH_ADDRESS
+        input_token_balance0 = client.get_token_balance(input_token, return_raw=True)  # type: ignore [arg-type]
+        output_token_balance0 = client.get_token_balance(output_token, return_raw=True)  # type: ignore [arg-type]
+        qtycap = client_legacy_v3.get_price_output(
+            input_token,  # type: ignore[arg-type]
+            output_token,  # type: ignore[arg-type]
+            qty,
+            fee=fees_legacy[0] if fees_legacy else None,
+            route=_route_legacy,  # type: ignore[arg-type]
+            fees=fees_legacy,
+        )
+        tx = client.make_swap_output(
+            input_token,
+            output_token,
+            qty,
+            qtycap,
+            route_legacy=route_legacy,
+            fees_legacy=fees_legacy,
+            custom_nonce=custom_nonce,
+        )
+        assert tx
+
+        tx_receipt = client.w3.eth.wait_for_transaction_receipt(
+            tx, timeout=RECEIPT_TIMEOUT
+        )
+        assert tx_receipt["status"], (
+            f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
+        )
+        input_token_balance1 = client.get_token_balance(input_token, return_raw=True)  # type: ignore [arg-type]
+        output_token_balance1 = client.get_token_balance(output_token, return_raw=True)  # type: ignore [arg-type]
+        input_token_balance_delta = input_token_balance0 - input_token_balance1
+        output_token_balance_delta = output_token_balance1 - output_token_balance0
+        tx_fee = int(tx_receipt["gasUsed"]) * int(tx_receipt["effectiveGasPrice"])
+        if is_same_address(input_token, ETH_ADDRESS):
+            input_token_balance_delta -= tx_fee
+        if is_same_address(output_token, ETH_ADDRESS):
+            output_token_balance_delta += tx_fee
+        assert input_token_balance_delta <= int((1 + client.max_slippage) * qtycap)
+        assert output_token_balance_delta >= qty
+        weth_balance = client.get_token_balance(WETH_ADDRESS, return_raw=True)
+        assert weth_balance == 0
+
+    @pytest.mark.parametrize(
+        "input_token, qty, output_token, route_legacy, custom_nonce",
+        [
+            (ETH_ADDRESS, ONE_ETH, USDC_ADDRESS, [ETH_ADDRESS, USDC_ADDRESS], None),
+        ],
+    )
+    def test_make_swap_input_v2_fresh(
+        self,
+        client_fresh: Uniswap4,
+        client_legacy_v2_fresh: Uniswap,
+        input_token: str,
+        qty: int,
+        output_token: str,
+        route_legacy: list[str],
+        custom_nonce: Nonce,
+    ):
+        _route_legacy = route_legacy.copy()
+        if is_same_address(input_token, ETH_ADDRESS):
+            _route_legacy[0] = WETH_ADDRESS
+        if is_same_address(output_token, ETH_ADDRESS):
+            _route_legacy[-1] = WETH_ADDRESS
+        input_token_balance0 = client_fresh.get_token_balance(
+            input_token,  # type: ignore [arg-type]
+            return_raw=True,
+        )
+        output_token_balance0 = client_fresh.get_token_balance(
+            output_token,  # type: ignore [arg-type]
+            return_raw=True,
+        )
+        qtycap = client_legacy_v2_fresh.get_price_input(
+            input_token,  # type: ignore[arg-type]
+            output_token,  # type: ignore[arg-type]
+            qty,
+            route=_route_legacy,  # type: ignore[arg-type]
+        )
+        weth_approval = client_fresh.approval(WETH_ADDRESS)
+        assert weth_approval == 0
+        tx = client_fresh.make_swap_input(
+            input_token,
+            output_token,
+            qty,
+            qtycap,
+            route_legacy=route_legacy,
+            custom_nonce=custom_nonce,
+        )
+        assert tx
+
+        tx_receipt = client_fresh.w3.eth.wait_for_transaction_receipt(
+            tx, timeout=RECEIPT_TIMEOUT
+        )
+        assert tx_receipt["status"], (
+            f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
+        )
+        input_token_balance1 = client_fresh.get_token_balance(
+            input_token,  # type: ignore [arg-type]
+            return_raw=True,
+        )
+        output_token_balance1 = client_fresh.get_token_balance(
+            output_token,  # type: ignore [arg-type]
+            return_raw=True,
+        )
+        input_token_balance_delta = input_token_balance0 - input_token_balance1
+        output_token_balance_delta = output_token_balance1 - output_token_balance0
+        tx_fee = int(tx_receipt["gasUsed"]) * int(tx_receipt["effectiveGasPrice"])
+        if is_same_address(input_token, ETH_ADDRESS):
+            input_token_balance_delta -= tx_fee
+        if is_same_address(output_token, ETH_ADDRESS):
+            output_token_balance_delta += tx_fee
+        assert input_token_balance_delta == qty
+        assert output_token_balance_delta >= int(
+            (1 - client_fresh.max_slippage) * qtycap
+        )
+        weth_balance = client_fresh.get_token_balance(WETH_ADDRESS, return_raw=True)
+        assert weth_balance == 0
+
     # ------ Liquidity --------------------------------------------------------------------
 
     @pytest.mark.parametrize(
@@ -1264,6 +1792,10 @@ class TestUniswap4:
         currecy0: str,
         currency1: str,
     ):
+        if current_network != "mainnet":
+            pytest.skip(
+                f"Skipping test_get_poolkeys_sublist because current network is not mainnet, current_network: {current_network}"
+            )
         test_data_file_full_path = os.path.join(
             os.path.dirname(os.path.abspath(__file__)), "pool_list.test"
         )

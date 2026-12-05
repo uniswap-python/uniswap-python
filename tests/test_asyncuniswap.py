@@ -1,11 +1,12 @@
 import logging
 import os
 import shutil
+import socket
 import subprocess
+import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from time import sleep
 
 import pytest
 import pytest_asyncio
@@ -13,7 +14,7 @@ from web3 import AsyncWeb3
 from web3.types import Wei
 
 from uniswap import AsyncUniswap
-from uniswap.constants import ETH_ADDRESS
+from uniswap.constants import ETH_ADDRESS, _netid_to_name
 from uniswap.exceptions import InvalidFeeTier
 from uniswap.fee import FeeTier
 from uniswap.tokens import get_tokens
@@ -25,7 +26,7 @@ from uniswap.util import (
 
 pytestmark = pytest.mark.skipif(
     os.getenv("UNISWAP_VERSION") == "4",
-    reason="This test file is for Uniswap v1, v2, and v3. For Uniswap v4 tests, see test_uniswap4.py",
+    reason="This test file is for Uniswap v1, v2, and v3. For Uniswap v4 tests, see test_asyncuniswap4.py",
 )
 
 logger = logging.getLogger(__name__)
@@ -37,7 +38,8 @@ if ENV_UNISWAP_VERSION:
 else:
     UNISWAP_VERSIONS = [1, 2, 3]
 
-RECEIPT_TIMEOUT = 5
+RECEIPT_TIMEOUT = 15
+fast_networks = ["mainnet", "arbitrum"]
 
 
 ONE_ETH = 10**18
@@ -121,20 +123,47 @@ def anvil() -> Generator[AnvilInstance, None, None]:
 
     port = 11999
     defaultGasPrice = 100_000_000_000  # 100 gwei
+    chain_id: int = list(_netid_to_name.keys())[
+        list(_netid_to_name.values()).index(str(os.environ["NETWORK"]))
+    ]
+    anvil_with_params = f"""anvil
+            --port {port}
+            --chain-id {chain_id}
+            --fork-url {os.environ["PROVIDER"]}
+            --gas-price {defaultGasPrice}
+            """.replace("\n", " ")
+    if os.environ["NETWORK"] not in fast_networks:
+        anvil_with_params += """
+                        --compute-units-per-second 100
+                        --fork-retry-backoff 2000
+                        --retries 10
+                        --fork-block-number -10
+                        """.replace("\n", " ")
+
     p = subprocess.Popen(
-        f"""anvil
-        --port {port}
-        --chain-id 1
-        --fork-url {os.environ["PROVIDER"]}
-        --gas-price {defaultGasPrice}
-        """.replace("\n", " "),
+        anvil_with_params,
         shell=True,
     )
     # Account #9 from anvil's default test mnemonic, starts with 1000 ETH
     eth_address = "0xa0Ee7A142d267C1f36714E4a8F75612F20a79720"
     eth_privkey = "0x2a871d0798f97d79848a013d4936a73bf4cc922c825d33c1cf7073dff6d409c6"
-
-    sleep(3)
+    # Poll until Anvil accepts connections. Fail immediately if the process
+    # exits (for example a genesis failure), rather than waiting out the deadline.
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        if p.poll() is not None:
+            raise RuntimeError(
+                f"Anvil exited before listening on port {port} (code {p.returncode})"
+            )
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=1):
+                break
+        except OSError:
+            time.sleep(0.5)
+    else:
+        p.kill()
+        p.wait()
+        raise RuntimeError(f"Anvil did not start on port {port} within 60s")
     yield AnvilInstance(f"http://127.0.0.1:{port}", eth_address, eth_privkey)
     p.kill()
     p.wait()
@@ -187,50 +216,98 @@ class TestAsyncUniswap:
         assert r
 
     @pytest.mark.asyncio
+    @pytest.mark.crosschain
     @pytest.mark.parametrize(
-        "token0, token1, qty",
+        "token0, token1, qty, route, fees",
         [
-            ("ETH", "UNI", ONE_ETH),
-            ("UNI", "ETH", ONE_ETH),
-            ("ETH", "DAI", ONE_ETH),
-            ("DAI", "ETH", ONE_ETH),
-            ("ETH", "UNI", 2 * ONE_ETH),
-            ("UNI", "ETH", 2 * ONE_ETH),
-            ("WETH", "DAI", ONE_ETH),
-            ("DAI", "WETH", ONE_ETH),
-            ("DAI", "USDC", ONE_ETH),
+            ("ETH", "UNI", ONE_ETH, None, None),
+            ("UNI", "ETH", ONE_ETH, None, None),
+            ("ETH", "DAI", ONE_ETH, None, None),
+            ("DAI", "ETH", ONE_ETH, None, None),
+            ("ETH", "UNI", 2 * ONE_ETH, None, None),
+            ("UNI", "ETH", 2 * ONE_ETH, None, None),
+            ("WETH", "DAI", ONE_ETH, None, None),
+            ("DAI", "WETH", ONE_ETH, None, None),
+            ("DAI", "USDC", ONE_ETH, None, None),
+            (
+                "WETH",
+                "DAI",
+                ONE_ETH,
+                ["WETH", "USDC", "DAI"],
+                [FeeTier.TIER_3000, FeeTier.TIER_3000],
+            ),
+            (
+                "DAI",
+                "WETH",
+                ONE_ETH,
+                ["DAI", "USDC", "WETH"],
+                [FeeTier.TIER_3000, FeeTier.TIER_3000],
+            ),
         ],
     )
     async def test_get_price_input(
-        self, client: AsyncUniswap, tokens, token0, token1, qty
+        self, client: AsyncUniswap, tokens, token0, token1, qty, route, fees
     ):
         token0, token1 = tokens[token0], tokens[token1]
+        if route:
+            _route = []
+            for item in route:
+                _route.append(tokens[item])
+        else:
+            _route = route
+
         if client.version == 1 and ETH_ADDRESS not in [token0, token1]:
             pytest.skip("Not supported in this version of Uniswap")
-        r = await client.get_price_input(token0, token1, qty, fee=FeeTier.TIER_3000)
+        r = await client.get_price_input(
+            token0, token1, qty, fee=FeeTier.TIER_3000, route=_route, fees=fees
+        )
         assert r
 
     @pytest.mark.asyncio
+    @pytest.mark.crosschain
     @pytest.mark.parametrize(
-        "token0, token1, qty",
+        "token0, token1, qty, route, fees",
         [
-            ("ETH", "UNI", ONE_ETH),
-            ("UNI", "ETH", ONE_ETH // 100),
-            ("ETH", "DAI", ONE_ETH),
-            ("DAI", "ETH", ONE_ETH),
-            ("ETH", "UNI", 2 * ONE_ETH),
-            ("WETH", "DAI", ONE_ETH),
-            ("DAI", "WETH", ONE_ETH),
-            ("DAI", "USDC", ONE_USDC),
+            ("ETH", "UNI", ONE_ETH, None, None),
+            ("UNI", "ETH", ONE_ETH // 100, None, None),
+            ("ETH", "DAI", ONE_ETH, None, None),
+            ("DAI", "ETH", ONE_ETH, None, None),
+            ("ETH", "UNI", 2 * ONE_ETH, None, None),
+            ("WETH", "DAI", ONE_ETH, None, None),
+            ("DAI", "WETH", ONE_ETH, None, None),
+            ("DAI", "USDC", ONE_USDC, None, None),
+            (
+                "WETH",
+                "DAI",
+                ONE_USDC,
+                ["WETH", "USDC", "DAI"],
+                [FeeTier.TIER_3000, FeeTier.TIER_3000],
+            ),
+            (
+                "DAI",
+                "WETH",
+                ONE_USDC,
+                ["DAI", "USDC", "WETH"],
+                [FeeTier.TIER_3000, FeeTier.TIER_3000],
+            ),
         ],
     )
     async def test_get_price_output(
-        self, client: AsyncUniswap, tokens, token0, token1, qty
+        self, client: AsyncUniswap, tokens, token0, token1, qty, route, fees
     ):
         token0, token1 = tokens[token0], tokens[token1]
+        if route:
+            _route = []
+            for item in route:
+                _route.append(tokens[item])
+        else:
+            _route = route
+
         if client.version == 1 and ETH_ADDRESS not in [token0, token1]:
             pytest.skip("Not supported in this version of Uniswap")
-        r = await client.get_price_output(token0, token1, qty, fee=FeeTier.TIER_3000)
+        r = await client.get_price_output(
+            token0, token1, qty, fee=FeeTier.TIER_3000, route=_route, fees=fees
+        )
         assert r
 
     @pytest.mark.asyncio
@@ -499,17 +576,32 @@ class TestAsyncUniswap:
     # ------ Make Trade ----------------------------------------------------------------
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
-        "input_token, output_token, qty, recipient, expectation",
+        "input_token, output_token, qty, recipient, route, fees, expectation",
         [
             # ETH -> Token
-            ("ETH", "DAI", ONE_ETH, None, does_not_raise),
+            ("ETH", "DAI", ONE_ETH, None, None, None, does_not_raise),
             # Token -> Token
-            ("DAI", "USDC", ONE_ETH, None, does_not_raise),
+            ("DAI", "USDC", ONE_ETH, None, None, None, does_not_raise),
             # Token -> ETH
-            ("USDC", "ETH", ONE_USDC // 2, None, does_not_raise),
-            # ("ETH", "UNI", 0.00001 * ONE_ETH, ZERO_ADDRESS, does_not_raise),
-            # ("UNI", "ETH", 0.00001 * ONE_ETH, ZERO_ADDRESS, does_not_raise),
-            # ("DAI", "UNI", 0.00001 * ONE_ETH, ZERO_ADDRESS, does_not_raise),
+            ("USDC", "ETH", ONE_USDC // 2, None, None, None, does_not_raise),
+            (
+                "ETH",
+                "DAI",
+                ONE_ETH,
+                None,
+                ["WETH", "USDC", "DAI"],
+                [FeeTier.TIER_3000, FeeTier.TIER_3000],
+                does_not_raise,
+            ),
+            (
+                "DAI",
+                "ETH",
+                ONE_DAI,
+                None,
+                ["DAI", "USDC", "WETH"],
+                [FeeTier.TIER_3000, FeeTier.TIER_3000],
+                does_not_raise,
+            ),
         ],
     )
     async def test_make_trade(
@@ -522,6 +614,8 @@ class TestAsyncUniswap:
         output_token,
         qty: int,
         recipient,
+        route,
+        fees,
         expectation,
     ):
         input_token, output_token = tokens[input_token], tokens[output_token]
@@ -540,8 +634,21 @@ class TestAsyncUniswap:
         with expectation():
             bal_in_before = await client.get_token_balance(input_token)
 
+            if route:
+                _route = []
+                for item in route:
+                    _route.append(tokens[item])
+            else:
+                _route = route
+
             txid = await client.make_trade(
-                input_token, output_token, qty, recipient, fee=FeeTier.TIER_3000
+                input_token,
+                output_token,
+                qty,
+                recipient,
+                fee=FeeTier.TIER_3000,
+                route=_route,
+                fees=fees,
             )
             tx = await web3.eth.wait_for_transaction_receipt(
                 txid, timeout=RECEIPT_TIMEOUT
@@ -555,19 +662,45 @@ class TestAsyncUniswap:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
-        "input_token, output_token, qty, recipient, expectation",
+        "input_token, output_token, qty, recipient, route, fees, expectation",
         [
             # ETH -> Token
-            ("ETH", "DAI", ONE_ETH, None, does_not_raise),
+            ("ETH", "DAI", ONE_ETH, None, None, None, does_not_raise),
             # Token -> Token
-            ("DAI", "USDC", ONE_USDC, None, does_not_raise),
+            ("DAI", "USDC", ONE_USDC, None, None, None, does_not_raise),
             # Token -> ETH
-            ("DAI", "ETH", ONE_ETH // 10, None, does_not_raise),
+            ("DAI", "ETH", ONE_ETH // 10, None, None, None, does_not_raise),
             # FIXME: These should probably be uncommented eventually
             # ("ETH", "UNI", int(0.000001 * ONE_ETH), ZERO_ADDRESS),
             # ("UNI", "ETH", int(0.000001 * ONE_ETH), ZERO_ADDRESS),
             # ("DAI", "UNI", int(0.000001 * ONE_ETH), ZERO_ADDRESS),
-            ("DAI", "DAI", ONE_USDC, None, lambda: pytest.raises(ValueError)),
+            (
+                "DAI",
+                "DAI",
+                ONE_USDC,
+                None,
+                None,
+                None,
+                lambda: pytest.raises(ValueError),
+            ),
+            (
+                "ETH",
+                "DAI",
+                ONE_DAI,
+                None,
+                ["WETH", "USDC", "DAI"],
+                [FeeTier.TIER_3000, FeeTier.TIER_3000],
+                does_not_raise,
+            ),
+            (
+                "DAI",
+                "ETH",
+                ONE_ETH // 100,
+                None,
+                ["DAI", "USDC", "WETH"],
+                [FeeTier.TIER_3000, FeeTier.TIER_3000],
+                does_not_raise,
+            ),
         ],
     )
     async def test_make_trade_output(
@@ -580,6 +713,8 @@ class TestAsyncUniswap:
         output_token,
         qty: int,
         recipient,
+        route,
+        fees,
         expectation,
     ):
         input_token, output_token = tokens[input_token], tokens[output_token]
@@ -596,8 +731,21 @@ class TestAsyncUniswap:
         with expectation():
             balance_before = await client.get_token_balance(output_token)
 
+            if route:
+                _route = []
+                for item in route:
+                    _route.append(tokens[item])
+            else:
+                _route = route
+
             r = await client.make_trade_output(
-                input_token, output_token, qty, recipient, fee=FeeTier.TIER_3000
+                input_token,
+                output_token,
+                qty,
+                recipient,
+                fee=FeeTier.TIER_3000,
+                route=_route,
+                fees=fees,
             )
             tx = await web3.eth.wait_for_transaction_receipt(r, timeout=RECEIPT_TIMEOUT)
             assert tx["status"]
@@ -606,6 +754,106 @@ class TestAsyncUniswap:
             balance_after = await client.get_token_balance(output_token)
             if output_token != tokens["ETH"]:
                 assert balance_before + qty == balance_after
+
+    @pytest.mark.asyncio
+    async def test_incorrect_multihop_paths(self, client: AsyncUniswap, tokens) -> None:
+        qty = ONE_USDC
+
+        # Quote tests
+        with pytest.raises(
+            ValueError, match=r"route\[0\] must be wrapped ETH when input_token is ETH"
+        ):
+            await client.get_price_input(
+                tokens["ETH"],
+                tokens["DAI"],
+                qty,
+                fee=FeeTier.TIER_3000,
+                route=[tokens["USDC"], tokens["WETH"], tokens["DAI"]],
+                fees=[FeeTier.TIER_3000, FeeTier.TIER_3000],
+            )
+        with pytest.raises(
+            ValueError, match=r"route\[0\] must be wrapped ETH when input_token is ETH"
+        ):
+            await client.get_price_output(
+                tokens["ETH"],
+                tokens["DAI"],
+                qty,
+                fee=FeeTier.TIER_3000,
+                route=[tokens["USDC"], tokens["WETH"], tokens["DAI"]],
+                fees=[FeeTier.TIER_3000, FeeTier.TIER_3000],
+            )
+        with pytest.raises(
+            ValueError,
+            match=r"route\[-1\] must be wrapped ETH when output_token is ETH",
+        ):
+            await client.get_price_input(
+                tokens["DAI"],
+                tokens["ETH"],
+                qty,
+                fee=FeeTier.TIER_3000,
+                route=[tokens["USDC"], tokens["WETH"], tokens["DAI"]],
+                fees=[FeeTier.TIER_3000, FeeTier.TIER_3000],
+            )
+        with pytest.raises(
+            ValueError,
+            match=r"route\[-1\] must be wrapped ETH when output_token is ETH",
+        ):
+            await client.get_price_output(
+                tokens["DAI"],
+                tokens["ETH"],
+                qty,
+                fee=FeeTier.TIER_3000,
+                route=[tokens["USDC"], tokens["WETH"], tokens["DAI"]],
+                fees=[FeeTier.TIER_3000, FeeTier.TIER_3000],
+            )
+
+        # Swap tests
+        with pytest.raises(
+            ValueError, match=r"route\[0\] must be wrapped ETH when input_token is ETH"
+        ):
+            await client.make_trade(
+                tokens["ETH"],
+                tokens["DAI"],
+                qty,
+                fee=FeeTier.TIER_3000,
+                route=[tokens["USDC"], tokens["WETH"], tokens["DAI"]],
+                fees=[FeeTier.TIER_3000, FeeTier.TIER_3000],
+            )
+        with pytest.raises(
+            ValueError, match=r"route\[0\] must be wrapped ETH when input_token is ETH"
+        ):
+            await client.make_trade_output(
+                tokens["ETH"],
+                tokens["DAI"],
+                qty,
+                fee=FeeTier.TIER_3000,
+                route=[tokens["USDC"], tokens["WETH"], tokens["DAI"]],
+                fees=[FeeTier.TIER_3000, FeeTier.TIER_3000],
+            )
+        with pytest.raises(
+            ValueError,
+            match=r"route\[-1\] must be wrapped ETH when output_token is ETH",
+        ):
+            await client.make_trade(
+                tokens["DAI"],
+                tokens["ETH"],
+                qty,
+                fee=FeeTier.TIER_3000,
+                route=[tokens["USDC"], tokens["WETH"], tokens["DAI"]],
+                fees=[FeeTier.TIER_3000, FeeTier.TIER_3000],
+            )
+        with pytest.raises(
+            ValueError,
+            match=r"route\[-1\] must be wrapped ETH when output_token is ETH",
+        ):
+            await client.make_trade_output(
+                tokens["DAI"],
+                tokens["ETH"],
+                qty,
+                fee=FeeTier.TIER_3000,
+                route=[tokens["USDC"], tokens["WETH"], tokens["DAI"]],
+                fees=[FeeTier.TIER_3000, FeeTier.TIER_3000],
+            )
 
     @pytest.mark.asyncio
     async def test_fee_required_for_uniswap_v3(
