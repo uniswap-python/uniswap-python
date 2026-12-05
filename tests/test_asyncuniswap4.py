@@ -186,20 +186,6 @@ async def web3(anvil: AnvilInstance) -> AsyncWeb3:
     return w3
 
 
-@pytest_asyncio.fixture(scope="module")
-async def web3_fresh(anvil_fresh: AnvilInstance) -> AsyncWeb3:
-    w3 = AsyncWeb3(
-        AsyncWeb3.AsyncHTTPProvider(
-            anvil_fresh.provider, request_kwargs={"timeout": 30}
-        )
-    )
-    if 1 != int(await w3.net.version):
-        logger.warning("PROVIDER was not a mainnet provider, which the tests require")
-    if current_network in poa_networks:
-        w3.middleware_onion.inject(ExtraDataToPOAMiddleware, layer=0)
-    return w3
-
-
 @pytest.fixture(scope="module")
 def anvil() -> Generator[AnvilInstance, None, None]:
     """Fixture that runs anvil which has forked off mainnet"""
@@ -235,63 +221,6 @@ def anvil() -> Generator[AnvilInstance, None, None]:
     # Address #1 when anvil is run with `--wallet.seed test`, it starts with 1000 ETH
     eth_address = "0xa0Ee7A142d267C1f36714E4a8F75612F20a79720"
     eth_privkey = "0x2a871d0798f97d79848a013d4936a73bf4cc922c825d33c1cf7073dff6d409c6"
-    # Poll until Anvil accepts connections. Fail immediately if the process
-    # exits (for example a genesis failure), rather than waiting out the deadline.
-    deadline = time.monotonic() + 60
-    while time.monotonic() < deadline:
-        if p.poll() is not None:
-            raise RuntimeError(
-                f"Anvil exited before listening on port {port} (code {p.returncode})"
-            )
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=1):
-                break
-        except OSError:
-            time.sleep(0.5)
-    else:
-        p.kill()
-        p.wait()
-        raise RuntimeError(f"Anvil did not start on port {port} within 60s")
-    yield AnvilInstance(f"http://127.0.0.1:{port}", eth_address, eth_privkey)
-    p.kill()
-    p.wait()
-
-
-@pytest.fixture(scope="module")
-def anvil_fresh() -> Generator[AnvilInstance, None, None]:
-    """Fixture that runs anvil which has forked off mainnet"""
-    if not shutil.which("anvil"):
-        raise ValueError("anvil was not found in PATH")
-    if "PROVIDER" not in os.environ:
-        raise ValueError(
-            "PROVIDER was not set, you need to set it to a mainnet provider (such as Infura) so that we can fork off our testnet"
-        )
-
-    port = 12998 - int(networks.index(os.environ["NETWORK"]))
-    defaultGasPrice = 100_000_000_000  # 100 gwei
-    chain_id: int = list(_netid_to_name.keys())[
-        list(_netid_to_name.values()).index(str(current_network))
-    ]
-    anvil_with_params = f"""anvil
-            --port {port}
-            --chain-id {chain_id}
-            --fork-url {os.environ["PROVIDER"]}
-            --gas-price {defaultGasPrice}
-            """.replace("\n", " ")
-    if os.environ["NETWORK"] not in fast_networks:
-        anvil_with_params += """
-                        --compute-units-per-second 100
-                        --fork-retry-backoff 2000
-                        --retries 10
-                        --fork-block-number -10
-                        """.replace("\n", " ")
-    p = subprocess.Popen(
-        anvil_with_params,
-        shell=True,
-    )
-    # Address #1 when anvil is run with `--wallet.seed test`, it starts with 1000 ETH
-    eth_address = "0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f"
-    eth_privkey = "0xdbda1821b80551c9d65939329250298aa3472ba22feea921c0cf5d620ea67b97"
     # Poll until Anvil accepts connections. Fail immediately if the process
     # exits (for example a genesis failure), rather than waiting out the deadline.
     deadline = time.monotonic() + 60
