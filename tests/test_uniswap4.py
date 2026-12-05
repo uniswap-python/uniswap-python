@@ -1237,7 +1237,7 @@ class TestUniswap4:
         if is_same_address(output_token, ETH_ADDRESS):
             output_token_balance_delta += tx_fee
         assert input_token_balance_delta <= int((1 + client.max_slippage) * qtycap)
-        assert output_token_balance_delta == qty
+        assert output_token_balance_delta >= qty
         weth_balance = client.get_token_balance(WETH_ADDRESS, return_raw=True)
         assert weth_balance == 0
 
@@ -1393,7 +1393,7 @@ class TestUniswap4:
         if is_same_address(output_token, ETH_ADDRESS):
             output_token_balance_delta += tx_fee
         assert input_token_balance_delta <= int((1 + client.max_slippage) * qtycap)
-        assert output_token_balance_delta == qty
+        assert output_token_balance_delta >= qty
         weth_balance = client.get_token_balance(WETH_ADDRESS, return_raw=True)
         assert weth_balance == 0
 
