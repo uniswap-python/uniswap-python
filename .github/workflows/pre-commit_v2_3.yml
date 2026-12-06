@@ -36,9 +36,16 @@ jobs:
       fail-fast: false
       matrix:
         uniswap-version: [2, 3]
-        provider: ['https://opt-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}']
+        provider: ['https://opt-mainnet.g.alchemy.com/v2/']
         network: ["optimism"]
         include:
+          - network: arbitrum
+            provider: https://arb1.arbitrum.io/rpc
+            uniswap-version: 2
+          - network: arbitrum
+            provider: https://arb1.arbitrum.io/rpc
+            uniswap-version: 3
+
           - network: base
             provider: https://mainnet.base.org
             uniswap-version: 2
@@ -47,77 +54,77 @@ jobs:
             uniswap-version: 3
 
           - network: unichain
-            provider: https://unichain-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+            provider: https://unichain-mainnet.g.alchemy.com/v2/
             uniswap-version: 2
           - network: unichain
-            provider: https://unichain-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+            provider: https://unichain-mainnet.g.alchemy.com/v2/
             uniswap-version: 3
 
           - network: polygon
-            provider: https://polygon-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+            provider: https://polygon-mainnet.g.alchemy.com/v2/
             uniswap-version: 2
           - network: polygon
-            provider: https://polygon-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+            provider: https://polygon-mainnet.g.alchemy.com/v2/
             uniswap-version: 3
 
           - network: zora
-            provider: https://zora-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+            provider: https://zora-mainnet.g.alchemy.com/v2/
             uniswap-version: 2
           - network: zora
-            provider: https://zora-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+            provider: https://zora-mainnet.g.alchemy.com/v2/
             uniswap-version: 3
 
           - network: worldchain
-            provider: https://worldchain-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+            provider: https://worldchain-mainnet.g.alchemy.com/v2/
             uniswap-version: 2
 
           - network: worldchain
-            provider: https://worldchain-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+            provider: https://worldchain-mainnet.g.alchemy.com/v2/
             uniswap-version: 3
 
           #  no deployed pools with liquidity
           #- network: ink
-          #  provider: https://ink-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+          #  provider: https://ink-mainnet.g.alchemy.com/v2/
           #  uniswap-version: 2
           #- network: ink
-          #  provider: https://ink-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+          #  provider: https://ink-mainnet.g.alchemy.com/v2/
           #  uniswap-version: 3
 
           #  no deployed pools with liquidity
           #- network: soneium
-          #  provider: https://soneium-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+          #  provider: https://soneium-mainnet.g.alchemy.com/v2/
           #  uniswap-version: 2
           #- network: soneium
-          #  provider: https://soneium-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+          #  provider: https://soneium-mainnet.g.alchemy.com/v2/
           #  uniswap-version: 3
 
           #  no deployed pools with liquidity
-          #- network: avalalance
-          #  provider: https://avax-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+          #- network: avalalanche
+          #  provider: https://avax-mainnet.g.alchemy.com/v2/
           #  uniswap-version: 2
-          - network: avalalance
-            provider: https://avax-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+          - network: avalalanche
+            provider: https://avax-mainnet.g.alchemy.com/v2/
             uniswap-version: 3
 
           - network: bnb
-            provider: https://bnb-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+            provider: https://bnb-mainnet.g.alchemy.com/v2/
             uniswap-version: 2
           - network: bnb
-            provider: https://bnb-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+            provider: https://bnb-mainnet.g.alchemy.com/v2/
             uniswap-version: 3
 
           - network: monad
-            provider: https://monad-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+            provider: https://monad-mainnet.g.alchemy.com/v2/
             uniswap-version: 2
           - network: monad
-            provider: https://monad-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+            provider: https://monad-mainnet.g.alchemy.com/v2/
             uniswap-version: 3
 
           - network: robinhood
-            provider: https://robinhood-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+            provider: https://robinhood-mainnet.g.alchemy.com/v2/
             uniswap-version: 2
           - network: robinhood
-            provider: https://robinhood-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+            provider: https://robinhood-mainnet.g.alchemy.com/v2/
             uniswap-version: 3
 
     steps:
@@ -175,7 +182,7 @@ jobs:
     - name: Test
       env:
         # Use the secret if available, otherwise fallback to the public key
-        PROVIDER: ${{ matrix.provider }}
+        PROVIDER: '${{ matrix.provider }}${{ !contains(fromJSON(''["base", "arbitrum"]''), matrix.network) && secrets.ALCHEMY_API_KEY || ''''}}'
         NETWORK: ${{ matrix.network }}
         UNISWAP_VERSION: ${{ matrix.uniswap-version }}
       run: |
