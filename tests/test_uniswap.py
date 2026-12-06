@@ -208,14 +208,17 @@ class TestUniswap:
         r = client.approve(token0)
         assert r
 
-    @pytest.mark.crosschain
     @pytest.mark.parametrize(
         "token0, token1, qty, route, fees",
         [
             ("ETH", "UNI", ONE_ETH, None, None),
             ("UNI", "ETH", ONE_ETH, None, None),
-            ("ETH", "DAI", ONE_ETH, None, None),
-            ("DAI", "ETH", ONE_ETH, None, None),
+            pytest.param(
+                "ETH", "DAI", ONE_ETH, None, None, marks=pytest.mark.crosschain
+            ),
+            pytest.param(
+                "DAI", "ETH", ONE_ETH, None, None, marks=pytest.mark.crosschain
+            ),
             ("ETH", "UNI", 2 * ONE_ETH, None, None),
             ("UNI", "ETH", 2 * ONE_ETH, None, None),
             ("WETH", "DAI", ONE_ETH, None, None),
@@ -255,14 +258,17 @@ class TestUniswap:
         )
         assert r
 
-    @pytest.mark.crosschain
     @pytest.mark.parametrize(
         "token0, token1, qty, route, fees",
         [
             ("ETH", "UNI", ONE_ETH, None, None),
             ("UNI", "ETH", ONE_ETH // 100, None, None),
-            ("ETH", "DAI", ONE_ETH, None, None),
-            ("DAI", "ETH", ONE_ETH, None, None),
+            pytest.param(
+                "ETH", "DAI", ONE_ETH, None, None, marks=pytest.mark.crosschain
+            ),
+            pytest.param(
+                "DAI", "ETH", ONE_ETH, None, None, marks=pytest.mark.crosschain
+            ),
             ("ETH", "UNI", 2 * ONE_ETH, None, None),
             ("WETH", "DAI", ONE_ETH, None, None),
             ("DAI", "WETH", ONE_ETH, None, None),

@@ -35,14 +35,42 @@ jobs:
       fail-fast: false
       matrix:
         uniswap-version: [4]
-        provider: ['https://mainnet.optimism.io']
+        provider: ['https://opt-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}']
         network: ["optimism"]
         include:
           - network: base
             provider: https://mainnet.base.org
             uniswap-version: 4
           - network: unichain
-            provider: https://mainnet.unichain.org
+            provider: https://unichain-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+            uniswap-version: 4
+          - network: polygon
+            provider: https://polygon-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+            uniswap-version: 4
+          #  no deployed pools with liquidity
+          # - network: zora
+          #   provider: https://zora-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+          #   uniswap-version: 4
+          - network: worldchain
+            provider: https://worldchain-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+            uniswap-version: 4
+          - network: ink
+            provider: https://ink-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+            uniswap-version: 4
+          - network: soneium
+            provider: https://soneium-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+            uniswap-version: 4
+          - network: avalalance
+            provider: https://avax-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+            uniswap-version: 4
+          - network: bnb
+            provider: https://bnb-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+            uniswap-version: 4
+          - network: monad
+            provider: https://monad-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
+            uniswap-version: 4
+          - network: robinhood
+            provider: https://robinhood-mainnet.g.alchemy.com/v2/${{secrets.ALCHEMY_API_KEY}}
             uniswap-version: 4
 
     steps:
@@ -103,4 +131,4 @@ jobs:
         NETWORK: ${{ matrix.network }}
         UNISWAP_VERSION: ${{ matrix.uniswap-version }}
       run: |
-        make test
+        make test TESTARGS=" tests/test_*uniswap4.py"

@@ -79,6 +79,8 @@ tokens_polygon: dict[str, ChecksumAddress] = {
         "WETH": "0x0d500B1d8E8eF31E21C99d1Db9A6444d3ADf1270",
         "USDC": "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
         "USDT": "0xc2132D05D31c914a87C6611C10748AEb04B58e8F",
+        "DAI": "0xc2132D05D31c914a87C6611C10748AEb04B58e8F",  # used USDT instead
+        "UNI": "0x7ceB23fD6bC0adD59E62ac25578270cFf1b9f619",  # used WETH instead
     }.items()
 }
 
@@ -89,6 +91,8 @@ tokens_ink: dict[str, ChecksumAddress] = {
         "WETH": "0x4200000000000000000000000000000000000006",
         "USDC": "0x2D270e6886d130D724215A266106e6832161EAEd",
         "USDT": "0xAd09Cd20e513E4d8cB78036F77Ab9AfdE8555929",  # used kHYPE instead, no proper stables pool
+        "DAI": "0x2D270e6886d130D724215A266106e6832161EAEd",  # used USDC instead
+        "UNI": "0xe343167631d89B6Ffc58B88d6b7fB0228795491D",  # used USDg
     }.items()
 }
 
@@ -99,6 +103,8 @@ tokens_soneium: dict[str, ChecksumAddress] = {
         "WETH": "0x4200000000000000000000000000000000000006",
         "USDC": "0xbA9986D2381edf1DA03B0B9c1f8b00dc4AacC369",
         "USDT": "0x3A337a6adA9d885b6Ad95ec48F9b75f197b5AE35",
+        "DAI": "0xbA9986D2381edf1DA03B0B9c1f8b00dc4AacC369",  # used USDC instead
+        "UNI": "0x3f99231dD03a9F0E7e3421c92B7b90fbe012985a",  # used USDCC instead
     }.items()
 }
 
@@ -109,6 +115,8 @@ tokens_avalanche: dict[str, ChecksumAddress] = {
         "WETH": "0xB31f66AA3C1e785363F0875A1B74E27b85FD66c7",
         "USDC": "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E",
         "USDT": "0x9702230A8Ea53601f5cD2dc00fDBc13d4dF4A8c7",
+        "DAI": "0xd586E7F844cEa2F87f50152665BCbc2C279D8d70",
+        "UNI": "0xD24C2Ad096400B6FBcd2ad8B24E7acBc21A1da64",  # used FRAX instead
     }.items()
 }
 
@@ -119,6 +127,8 @@ tokens_bnb: dict[str, ChecksumAddress] = {
         "WETH": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
         "USDC": "0x55d398326f99059fF775485246999027B3197955",  # using BUSDT as no proper pool
         "USDT": "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d",  # using USDC
+        "DAI": "0x55d398326f99059fF775485246999027B3197955",  # using BUSDT as no proper pool
+        "UNI": "0xBf5140A22578168FD562DCcF235E5D43A02ce9B1",
     }.items()
 }
 
@@ -129,6 +139,8 @@ tokens_monad: dict[str, ChecksumAddress] = {
         "WETH": "0xB5c0e65Fb2A31CB935F5234A9982050AC1693E55",
         "USDC": "0xe7b84D8846c96Bb83155Da5537625c75e42d6E42",
         "USDT": "0xaB6e5a0C3799d020c790D34F7B2C02639e238AF7",  # using syrupUSDC
+        "DAI": "0xB5c0e65Fb2A31CB935F5234A9982050AC1693E55",
+        "UNI": "0x0555E30da8f98308EdB960aa94C0Db47230d2B9c",  # using WBTC
     }.items()
 }
 
@@ -139,6 +151,32 @@ tokens_robinhood: dict[str, ChecksumAddress] = {
         "WETH": "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
         "USDC": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",  # using USDG
         "USDT": "0x5d3a1Ff2b6BAb83b63cd9AD0787074081a52ef34",  # using USDe
+        "DAI": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",  # using GLD
+        "UNI": "0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC",  # using NVDA
+    }.items()
+}
+
+tokens_zora: dict[str, ChecksumAddress] = {
+    k: Web3.to_checksum_address(v)
+    for k, v in {
+        "ETH": "0x0000000000000000000000000000000000000000",
+        "WETH": "0x4200000000000000000000000000000000000006",
+        "USDC": "0xCccCCccc7021b32EBb4e8C08314bD62F7c653EC4",
+        "USDT": "0xCccCCccc7021b32EBb4e8C08314bD62F7c653EC4",
+        "DAI": "0xCccCCccc7021b32EBb4e8C08314bD62F7c653EC4",
+        "UNI": "0xCccCCccc7021b32EBb4e8C08314bD62F7c653EC4",
+    }.items()
+}
+
+tokens_worldchain: dict[str, ChecksumAddress] = {
+    k: Web3.to_checksum_address(v)
+    for k, v in {
+        "ETH": "0x0000000000000000000000000000000000000000",
+        "WETH": "0x4200000000000000000000000000000000000006",
+        "USDC": "0x2cFc85d8E48F8EAB294be644d9E25C3030863003",  # using WLD
+        "USDT": "0x79A02482A880bCE3F13e09Da970dC34db4CD24d1",  # using USDC
+        "DAI": "0x2cFc85d8E48F8EAB294be644d9E25C3030863003",
+        "UNI": "0x79A02482A880bCE3F13e09Da970dC34db4CD24d1",
     }.items()
 }
 
@@ -263,6 +301,17 @@ decimals_robinhood: dict[str, int] = {
     }.items()
 }
 
+decimals_worldchain: dict[str, int] = {
+    k: v
+    for k, v in {
+        "ETH": 18,
+        "WETH": 18,
+        "USDC": 18,
+        "USDT": 6,
+    }.items()
+}
+
+
 # pools data
 pool_data_mainnet: dict[str, tuple[int, int]] = {
     k: (v, z)
@@ -360,6 +409,14 @@ pool_data_robinhood: dict[str, tuple[int, int]] = {
     }.items()
 }
 
+pool_data_worldchain: dict[str, tuple[int, int]] = {
+    k: (v, z)
+    for k, (v, z) in {
+        "ETH_USDC": (3000, 60),
+        "USDC_USDT": (1400, 28),
+    }.items()
+}
+
 
 def get_tokens(netname: str) -> dict[str, ChecksumAddress]:
     """
@@ -392,6 +449,10 @@ def get_tokens(netname: str) -> dict[str, ChecksumAddress]:
         return tokens_monad
     elif netname == "robinhood":
         return tokens_robinhood
+    elif netname == "zora":
+        return tokens_zora
+    elif netname == "worldchain":
+        return tokens_worldchain
     else:
         raise ValueError(f"Unknown net '{netname}'")
 
@@ -425,6 +486,8 @@ def get_decimals(netname: str) -> dict[str, int]:
         return decimals_monad
     elif netname == "robinhood":
         return decimals_robinhood
+    elif netname == "worldchain":
+        return decimals_worldchain
     else:
         raise ValueError(f"Unknown net '{netname}'")
 
@@ -458,5 +521,7 @@ def get_pool_data(netname: str) -> dict[str, tuple[int, int]]:
         return pool_data_monad
     elif netname == "robinhood":
         return pool_data_robinhood
+    elif netname == "worldchain":
+        return pool_data_worldchain
     else:
         raise ValueError(f"Unknown net '{netname}'")
