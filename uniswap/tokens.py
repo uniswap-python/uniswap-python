@@ -418,6 +418,17 @@ pool_data_worldchain: dict[str, tuple[int, int]] = {
 }
 
 
+def get_v3_fee(netname: str) -> int:
+    """
+    Returns the default fee tier for Uniswap V3 for the current net.
+    Used in testing.
+    """
+    if netname == "bnb":
+        return 100
+    else:
+        return 300
+
+
 def get_tokens(netname: str) -> dict[str, ChecksumAddress]:
     """
     Returns a dict with addresses for tokens for the current net.

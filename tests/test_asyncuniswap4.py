@@ -59,6 +59,7 @@ networks = [
     "robinhood",
 ]
 fast_networks = ["mainnet", "arbitrum"]
+skip_quotes_swaps_networks: list[str] = []
 poa_networks: list[str] = []
 current_network = os.environ.get("NETWORK")
 if current_network is None or current_network not in networks:
@@ -345,6 +346,9 @@ class TestAsyncUniswap4:
 
     # ------ Market/price impact--------------------------------------------------------
     # Input quotes
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping quote tests"
+    )
     @pytest.mark.parametrize(
         "token0, token1, qty, fee, tick_spacing, hooks",
         [
@@ -383,6 +387,9 @@ class TestAsyncUniswap4:
         )
         assert result
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping quote tests"
+    )
     @pytest.mark.parametrize(
         "token0, qty, route",
         [
@@ -430,6 +437,9 @@ class TestAsyncUniswap4:
         result = await client.get_quote_exact_input(token0, qty, route)
         assert result
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping quote tests"
+    )
     @pytest.mark.parametrize(
         "token0, token1, qty, fee, tick_spacing, hooks, hook_data, route",
         [
@@ -495,6 +505,9 @@ class TestAsyncUniswap4:
         assert result
 
     # Output quotes
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping quote tests"
+    )
     @pytest.mark.parametrize(
         "token0, token1, qty, fee, tick_spacing, hooks",
         [
@@ -533,6 +546,9 @@ class TestAsyncUniswap4:
         )
         assert result
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping quote tests"
+    )
     @pytest.mark.parametrize(
         "token0, qty, route",
         [
@@ -576,6 +592,9 @@ class TestAsyncUniswap4:
         result = await client.get_quote_exact_output(token0, qty, route)
         assert result
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping quote tests"
+    )
     @pytest.mark.parametrize(
         "token0, token1, qty, fee, tick_spacing, hooks, hook_data, route",
         [
@@ -647,6 +666,9 @@ class TestAsyncUniswap4:
         assert result
 
     # Price impact/spot price
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping quote tests"
+    )
     @pytest.mark.parametrize(
         "token0, token1, test_volume",
         [
@@ -665,6 +687,9 @@ class TestAsyncUniswap4:
         result = await client.estimate_price_impact(token0, token1, test_volume)
         assert result
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping quote tests"
+    )
     @pytest.mark.parametrize(
         "token0, token1",
         [
@@ -681,6 +706,9 @@ class TestAsyncUniswap4:
 
     # ------ Swaps----------------------------------------------------------------------
     # Input swaps
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping swaps tests"
+    )
     @pytest.mark.parametrize(
         "token0, token1, qty, fee, tick_spacing, hooks, hook_data, custom_nonce",
         [
@@ -743,6 +771,9 @@ class TestAsyncUniswap4:
             f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
         )
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping swaps tests"
+    )
     @pytest.mark.parametrize(
         "token0, qty, route, custom_nonce",
         [
@@ -806,6 +837,9 @@ class TestAsyncUniswap4:
             f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
         )
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping swaps tests"
+    )
     @pytest.mark.parametrize(
         "token0, token1, qty, pool_key, hook_data, route, custom_nonce",
         [
@@ -883,6 +917,9 @@ class TestAsyncUniswap4:
         )
 
     # Output swaps
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping swaps tests"
+    )
     @pytest.mark.parametrize(
         "token0, token1, qty, fee, tick_spacing, hooks, hook_data, custom_nonce",
         [
@@ -946,6 +983,9 @@ class TestAsyncUniswap4:
             f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
         )
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping swaps tests"
+    )
     @pytest.mark.parametrize(
         "token0, qty, route, custom_nonce",
         [
@@ -1008,6 +1048,9 @@ class TestAsyncUniswap4:
             f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
         )
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping swaps tests"
+    )
     @pytest.mark.parametrize(
         "token0, token1, qty, pool_key, hook_data, route, custom_nonce",
         [
@@ -2211,16 +2254,6 @@ class TestAsyncUniswap4:
         result = await client.position_descriptor_get_wrapped_native_address()
         assert result
 
-    # ------ PositionManager tests --------------------------------------------------------
-    # Read methods
-
-    # Write methods
-
-    # ------ PoolManager tests ------------------------------------------------------------
-    # Read methods
-
-    # Write methods
-
     # Burn test position.
     @pytest.mark.parametrize(
         "pool_key, hook_data, custom_nonce",
@@ -2290,6 +2323,9 @@ class TestAsyncUniswap4:
     # ------ UniversalRouter tests --------------------------------------------------------
     @pytest.mark.asyncio
     @pytest.mark.crosschain
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping quote tests"
+    )
     async def test_universal_router_execute_simple_command(
         self,
         client: AsyncUniswap4,
@@ -2322,6 +2358,9 @@ class TestAsyncUniswap4:
 
     @pytest.mark.asyncio
     @pytest.mark.crosschain
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping swaps tests"
+    )
     async def test_universal_router_execute_composite_command(
         self,
         client: AsyncUniswap4,
@@ -2389,6 +2428,9 @@ class TestAsyncUniswap4:
 
     @pytest.mark.asyncio
     @pytest.mark.crosschain
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping swaps tests"
+    )
     async def test_universal_router_execute_multiaction(
         self,
         client: AsyncUniswap4,
@@ -2469,3 +2511,32 @@ class TestAsyncUniswap4:
         assert tx_receipt["status"], (
             f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
         )
+
+    # Smoke tests for the rest of contracts, to ensure that the contract is deployed and accessible, but without testing the actual functionality of the contract
+    # ------ PositionManager test --------------------------------------------------------
+    @pytest.mark.crosschain
+    @pytest.mark.asyncio
+    async def test_position_manager_get_weth9(self, client: AsyncUniswap4):
+        result = await client.position_manager_get_weth9()
+        assert is_same_address(result, WETH_ADDRESS)
+
+    # ------ PoolManager test ------------------------------------------------------------
+    @pytest.mark.crosschain
+    @pytest.mark.asyncio
+    async def test_pool_manager_get_owner(self, client: AsyncUniswap4):
+        result = await client.pool_manager_get_owner()
+        assert result != ""
+
+    # ------ Quoter test ------------------------------------------------------------
+    @pytest.mark.crosschain
+    @pytest.mark.asyncio
+    async def test_quoter_get_pool_manager(self, client: AsyncUniswap4):
+        result = str(await client.quoter.functions.poolManager().call())
+        assert result != ""
+
+    # ------ Router test ------------------------------------------------------------
+    @pytest.mark.crosschain
+    @pytest.mark.asyncio
+    async def test_router_get_pool_manager(self, client: AsyncUniswap4):
+        result = str(await client.router.functions.poolManager().call())
+        assert result != ""

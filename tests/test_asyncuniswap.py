@@ -17,7 +17,7 @@ from uniswap import AsyncUniswap
 from uniswap.constants import ETH_ADDRESS, _netid_to_name
 from uniswap.exceptions import InvalidFeeTier
 from uniswap.fee import FeeTier
-from uniswap.tokens import get_tokens
+from uniswap.tokens import get_tokens, get_v3_fee
 from uniswap.util import (
     _addr_to_str,
     _str_to_addr,
@@ -261,8 +261,9 @@ class TestAsyncUniswap:
 
         if client.version == 1 and ETH_ADDRESS not in [token0, token1]:
             pytest.skip("Not supported in this version of Uniswap")
+        fee_tier = get_v3_fee(client.netname)
         r = await client.get_price_input(
-            token0, token1, qty, fee=FeeTier.TIER_3000, route=_route, fees=fees
+            token0, token1, qty, fee=fee_tier, route=_route, fees=fees
         )
         assert r
 
@@ -311,8 +312,9 @@ class TestAsyncUniswap:
 
         if client.version == 1 and ETH_ADDRESS not in [token0, token1]:
             pytest.skip("Not supported in this version of Uniswap")
+        fee_tier = get_v3_fee(client.netname)
         r = await client.get_price_output(
-            token0, token1, qty, fee=FeeTier.TIER_3000, route=_route, fees=fees
+            token0, token1, qty, fee=fee_tier, route=_route, fees=fees
         )
         assert r
 
