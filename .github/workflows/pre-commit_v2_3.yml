@@ -102,7 +102,7 @@ jobs:
           #- network: avalalanche
           #  provider: https://avax-mainnet.g.alchemy.com/v2/
           #  uniswap-version: 2
-          - network: avalalanche
+          - network: avalanche
             provider: https://avax-mainnet.g.alchemy.com/v2/
             uniswap-version: 3
 

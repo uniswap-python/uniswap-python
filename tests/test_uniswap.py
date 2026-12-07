@@ -253,7 +253,9 @@ class TestUniswap:
 
         if client.version == 1 and ETH_ADDRESS not in [token0, token1]:
             pytest.skip("Not supported in this version of Uniswap")
-        fee_tier = get_v3_fee(client.netname)
+        fee_tier = 3000
+        if client.version == 3:
+            fee_tier = get_v3_fee(client.netname)
         r = client.get_price_input(
             token0, token1, qty, fee=fee_tier, route=_route, fees=fees
         )
@@ -306,7 +308,9 @@ class TestUniswap:
         if client.version == 1 and ETH_ADDRESS not in [token0, token1]:
             pytest.skip("Not supported in this version of Uniswap")
         try:
-            fee_tier = get_v3_fee(client.netname)
+            fee_tier = 3000
+            if client.version == 3:
+                fee_tier = get_v3_fee(client.netname)
             r = client.get_price_output(
                 token0, token1, qty, fee=fee_tier, route=_route, fees=fees
             )

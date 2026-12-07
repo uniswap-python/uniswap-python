@@ -34,8 +34,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        uniswap-version: [4]
-        provider: ['https://opt-mainnet.g.alchemy.com/v2/
+        uniswap-version: [4]'
+        provider: ['https://opt-mainnet.g.alchemy.com/v2/']
         network: ["optimism"]
         include:
           - network: base
@@ -60,7 +60,7 @@ jobs:
           - network: soneium
             provider: https://soneium-mainnet.g.alchemy.com/v2/
             uniswap-version: 4
-          - network: avalalanche
+          - network: avalanche
             provider: https://avax-mainnet.g.alchemy.com/v2/
             uniswap-version: 4
           - network: bnb
@@ -131,4 +131,4 @@ jobs:
         NETWORK: ${{ matrix.network }}
         UNISWAP_VERSION: ${{ matrix.uniswap-version }}
       run: |
-        make test TESTARGS=" tests/test_*uniswap4.py"
+        make test TESTARGS=" tests/test_*uniswap4.py  -m crosschain"

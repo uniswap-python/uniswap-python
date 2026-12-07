@@ -243,7 +243,7 @@ _multicall2_contract_addresses_v3 = {
     "unichain": ETH_ADDRESS,  # No deployment, quotes only
     "optimism": ETH_ADDRESS,  # No deployment, quotes only
     "base": ETH_ADDRESS,  # No deployment, quotes only
-    "arbitrum": ETH_ADDRESS,  # No deployment, quotes only
+    "arbitrum": "0x50075F151ABC5B6B448b1272A0a1cFb5CFA25828",
     "polygon": ETH_ADDRESS,  # No deployment, quotes only
     "zora": "0xA51c76bEE6746cB487a7e9312E43e2b8f4A37C15",
     "worldchain": "0x0a22c04215c97E3F532F4eF30e0aD9458792dAB9",

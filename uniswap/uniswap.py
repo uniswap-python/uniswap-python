@@ -44,6 +44,7 @@ from .decorators import check_approval, supports
 from .exceptions import InsufficientBalance, InvalidToken
 from .fee import validate_fee_tier
 from .token import ERC20Token
+from .tokens import get_tokens
 from .types import AddressLike
 from .util import (
     _addr_to_str,
@@ -1905,7 +1906,10 @@ class Uniswap:
             # Contract calls should always return checksummed addresses
             address = self.router.functions.WETH().call()
         elif self.version == 3:
-            address = self.router.functions.WETH9().call()
+            try:
+                address = self.router.functions.WETH9().call()
+            except Exception:
+                address = get_tokens(self.netname)["WETH"]
         else:
             raise ValueError  # pragma: no cover
 
