@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       commit_sha:
-        description: "Commit SHA inside this PR (full or short)"
+        description: "Full 40-char SHA reviewed and trusted to run with Alchemy API key"
         required: true
         type: string
 
@@ -77,7 +77,7 @@ jobs:
             provider: https://robinhood-mainnet.g.alchemy.com/v2/
             uniswap-version: 4
 
-  steps:
+    steps:
     - name: Validate PR and commit SHA
       id: pr
       env:
@@ -91,13 +91,13 @@ jobs:
         fi
 
         INPUT_SHA_LOWER=$(echo "$INPUT_SHA" | tr '[:upper:]' '[:lower:]')
-        if [[ ! "$INPUT_SHA_LOWER" =~ ^[0-9a-f]{7,40}$ ]]; then
-          echo "::error::Incorrect SHA format: $INPUT_SHA"
+        if [[ ! "$INPUT_SHA_LOWER" =~ ^[0-9a-f]{40}$ ]]; then
+          echo "::error::Incorrect SHA format, full SHA required: $INPUT_SHA"
           exit 1
         fi
 
         MATCHED_SHA=$(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json commits \
-          --jq ".commits[].oid | select(startswith(\"$INPUT_SHA_LOWER\"))" 2>/dev/null | head -n 1)
+        --jq ".commits[].oid | select(. == \"$INPUT_SHA_LOWER\")" 2>/dev/null | head -n 1)
 
         if [ -z "$MATCHED_SHA" ]; then
           echo "::error::Commit $INPUT_SHA not found in PR #$PR_NUMBER (or PR not exist)"
