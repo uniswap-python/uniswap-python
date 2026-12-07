@@ -7,6 +7,10 @@ on:
         description: "Pull request number"
         required: true
         type: string
+      commit_sha:
+        description: "Commit SHA inside this PR (full or short)"
+        required: true
+        type: string
 
 env:
   # The repo secret still points at a rate-limited Infura URL, so CI must use
@@ -128,21 +132,33 @@ jobs:
             uniswap-version: 3
 
     steps:
-    - name: Get PR head SHA
+    - name: Validate PR and commit SHA
       id: pr
       env:
-        GH_TOKEN: ${{github.token}}
-        PR_NUMBER: ${{inputs.pr_number}}
-      run:  |
-        SHA=$(gh pr view "$PR_NUMBER" --repo "${{github.repository}}" --json headRefOid -q .headRefOid)
-        echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+        GH_TOKEN: ${{ github.token }}
+        PR_NUMBER: ${{ inputs.pr_number }}
+        INPUT_SHA: ${{ inputs.commit_sha }}
+      run: |
+        if [[ ! "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
+          echo "::error::incorrect PR number: $PR_NUMBER"
+          exit 1
+        fi
 
-    - name: Checkout PR commit
-      uses: actions/checkout@v4
-      with:
-        ref: ${{ steps.pr.outputs.sha }}
-        persist-credentials: false
+        INPUT_SHA_LOWER=$(echo "$INPUT_SHA" | tr '[:upper:]' '[:lower:]')
+        if [[ ! "$INPUT_SHA_LOWER" =~ ^[0-9a-f]{7,40}$ ]]; then
+          echo "::error::Incorrect SHA format: $INPUT_SHA"
+          exit 1
+        fi
 
+        MATCHED_SHA=$(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json commits \
+          --jq ".commits[].oid | select(startswith(\"$INPUT_SHA_LOWER\"))" 2>/dev/null | head -n 1)
+
+        if [ -z "$MATCHED_SHA" ]; then
+          echo "::error::Commit $INPUT_SHA not found in PR #$PR_NUMBER (or PR not exist)"
+          exit 1
+        fi
+
+        echo "sha=$MATCHED_SHA" >> "$GITHUB_OUTPUT"
 
     - name: Set up Python
       uses: actions/setup-python@v5
