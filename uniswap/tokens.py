@@ -426,7 +426,7 @@ def get_v3_fee(netname: str) -> int:
     if netname == "bnb":
         return 100
     else:
-        return 300
+        return 3000
 
 
 def get_tokens(netname: str) -> dict[str, ChecksumAddress]:
