@@ -42,12 +42,16 @@ networks = [
     "optimism",
     "base",
     "polygon",
+    "zora",
     "worldchain",
+    "xlayer",
     "ink",
     "soneium",
     "avalanche",
     "bnb",
+    "celo",
     "monad",
+    "megaeth",
     "robinhood",
 ]
 fast_networks = ["mainnet", "arbitrum"]
