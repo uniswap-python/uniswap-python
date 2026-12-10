@@ -50,13 +50,15 @@ jobs:
             uniswap-version: 4
           - network: polygon
             provider: https://polygon-mainnet.g.alchemy.com/v2/
+            uniswap-version: 4       
+          - network: zora 
+            provider: https://zora-mainnet.g.alchemy.com/v2/
             uniswap-version: 4
-          #  no deployed pools with liquidity
-          # - network: zora
-          #   provider: https://zora-mainnet.g.alchemy.com/v2/
-          #   uniswap-version: 4
           - network: worldchain
             provider: https://worldchain-mainnet.g.alchemy.com/v2/
+            uniswap-version: 4
+          - network: xlayer
+            provider: https://xlayer-mainnet.g.alchemy.com/v2/
             uniswap-version: 4
           - network: ink
             provider: https://ink-mainnet.g.alchemy.com/v2/
@@ -70,8 +72,14 @@ jobs:
           - network: bnb
             provider: https://bnb-mainnet.g.alchemy.com/v2/
             uniswap-version: 4
+          - network: celo
+            provider: https://celo-mainnet.g.alchemy.com/v2/
+            uniswap-version: 4
           - network: monad
             provider: https://monad-mainnet.g.alchemy.com/v2/
+            uniswap-version: 4
+          - network: megaeth
+            provider: https://megaeth-mainnet.g.alchemy.com/v2/
             uniswap-version: 4
           - network: robinhood
             provider: https://robinhood-mainnet.g.alchemy.com/v2/

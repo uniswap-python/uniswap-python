@@ -52,7 +52,7 @@ networks = [
 ]
 fast_networks = ["mainnet", "arbitrum"]
 poa_networks: list[str] = []
-skip_quotes_swaps_networks: list[str] = []
+skip_quotes_swaps_networks: list[str] = ["zora", "xlayer", "megaeth"]
 current_network = os.environ.get("NETWORK")
 if current_network is None or current_network not in networks:
     pytest.skip(

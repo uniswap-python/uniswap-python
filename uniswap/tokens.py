@@ -91,7 +91,7 @@ tokens_ink: dict[str, ChecksumAddress] = {
         "WETH": "0x4200000000000000000000000000000000000006",
         "USDC": "0x2D270e6886d130D724215A266106e6832161EAEd",
         "USDT": "0xAd09Cd20e513E4d8cB78036F77Ab9AfdE8555929",  # used kHYPE instead, no proper stables pool
-        "DAI": "0x2D270e6886d130D724215A266106e6832161EAEd",  # used USDC instead
+        "DAI": "0xF1815bd50389c46847f0Bda824eC8da914045D14",  # used USDC instead
         "UNI": "0xe343167631d89B6Ffc58B88d6b7fB0228795491D",  # used USDg
     }.items()
 }
@@ -115,7 +115,7 @@ tokens_avalanche: dict[str, ChecksumAddress] = {
         "WETH": "0xB31f66AA3C1e785363F0875A1B74E27b85FD66c7",
         "USDC": "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E",
         "USDT": "0x9702230A8Ea53601f5cD2dc00fDBc13d4dF4A8c7",
-        "DAI": "0xd586E7F844cEa2F87f50152665BCbc2C279D8d70",
+        "DAI": "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E",
         "UNI": "0xD24C2Ad096400B6FBcd2ad8B24E7acBc21A1da64",  # used FRAX instead
     }.items()
 }
@@ -132,15 +132,39 @@ tokens_bnb: dict[str, ChecksumAddress] = {
     }.items()
 }
 
+tokens_celo: dict[str, ChecksumAddress] = {
+    k: Web3.to_checksum_address(v)
+    for k, v in {
+        "ETH": "0x471EcE3750Da237f93B8E339c536989b8978a438",
+        "WETH": "0x471EcE3750Da237f93B8E339c536989b8978a438",
+        "USDC": "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e",  # USDT
+        "USDT": "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e",
+        "DAI": "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e",
+        "UNI": "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e",
+    }.items()
+}
+
 tokens_monad: dict[str, ChecksumAddress] = {
     k: Web3.to_checksum_address(v)
     for k, v in {
         "ETH": "0x0000000000000000000000000000000000000000",
-        "WETH": "0xB5c0e65Fb2A31CB935F5234A9982050AC1693E55",
-        "USDC": "0xe7b84D8846c96Bb83155Da5537625c75e42d6E42",
+        "WETH": "0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A",
+        "USDC": "0x754704Bc059F8C67012fEd69BC8A327a5aafb603",
         "USDT": "0xaB6e5a0C3799d020c790D34F7B2C02639e238AF7",  # using syrupUSDC
-        "DAI": "0xB5c0e65Fb2A31CB935F5234A9982050AC1693E55",
+        "DAI": "0x754704Bc059F8C67012fEd69BC8A327a5aafb603",
         "UNI": "0x0555E30da8f98308EdB960aa94C0Db47230d2B9c",  # using WBTC
+    }.items()
+}
+
+tokens_megaeth: dict[str, ChecksumAddress] = {
+    k: Web3.to_checksum_address(v)
+    for k, v in {
+        "ETH": "0x0000000000000000000000000000000000000000",
+        "WETH": "0x4200000000000000000000000000000000000006",
+        "USDC": "0xFAfDdbb3FC7688494971a79cc65DCa3EF82079E7",  # USDM
+        "USDT": "0xFAfDdbb3FC7688494971a79cc65DCa3EF82079E7",
+        "DAI": "0xFAfDdbb3FC7688494971a79cc65DCa3EF82079E7",
+        "UNI": "0xFAfDdbb3FC7688494971a79cc65DCa3EF82079E7",
     }.items()
 }
 
@@ -179,6 +203,19 @@ tokens_worldchain: dict[str, ChecksumAddress] = {
         "UNI": "0x79A02482A880bCE3F13e09Da970dC34db4CD24d1",
     }.items()
 }
+
+tokens_xlayer: dict[str, ChecksumAddress] = {
+    k: Web3.to_checksum_address(v)
+    for k, v in {
+        "ETH": "0x0000000000000000000000000000000000000000",
+        "WETH": "0xe538905cf8410324e03A5A23C1c177a474D59b2b",
+        "USDC": "0xB6CEceAB302E2E4948951eE7843FC24E92933061",  # using WLD
+        "USDT": "0x79A02482A880bCE3F13e09Da970dC34db4CD24d1",  # using USDC
+        "DAI": "0xB6CEceAB302E2E4948951eE7843FC24E92933061",
+        "UNI": "0xB6CEceAB302E2E4948951eE7843FC24E92933061",
+    }.items()
+}
+
 
 # tokens decimals
 decimals_mainnet: dict[str, int] = {
@@ -311,6 +348,46 @@ decimals_worldchain: dict[str, int] = {
     }.items()
 }
 
+decimals_zora: dict[str, int] = {
+    k: v
+    for k, v in {
+        "ETH": 18,
+        "WETH": 18,
+        "USDC": 6,
+        "USDT": 6,
+    }.items()
+}
+
+decimals_xlayer: dict[str, int] = {
+    k: v
+    for k, v in {
+        "ETH": 18,
+        "WETH": 18,
+        "USDC": 6,
+        "USDT": 6,
+    }.items()
+}
+
+decimals_megaeth: dict[str, int] = {
+    k: v
+    for k, v in {
+        "ETH": 18,
+        "WETH": 18,
+        "USDC": 18,
+        "USDT": 18,
+    }.items()
+}
+
+decimals_celo: dict[str, int] = {
+    k: v
+    for k, v in {
+        "ETH": 18,
+        "WETH": 18,
+        "USDC": 6,
+        "USDT": 6,
+    }.items()
+}
+
 
 # pools data
 pool_data_mainnet: dict[str, tuple[int, int]] = {
@@ -417,14 +494,48 @@ pool_data_worldchain: dict[str, tuple[int, int]] = {
     }.items()
 }
 
+pool_data_zora: dict[str, tuple[int, int]] = {
+    k: (v, z)
+    for k, (v, z) in {
+        "ETH_USDC": (3000, 60),  # generic values, there are no actual v4 pools
+        "USDC_USDT": (1400, 28),
+    }.items()
+}
+
+pool_data_xlayer: dict[str, tuple[int, int]] = {
+    k: (v, z)
+    for k, (v, z) in {
+        "ETH_USDC": (3000, 60),  # generic values, there are no actual v4 pools
+        "USDC_USDT": (1400, 28),
+    }.items()
+}
+
+pool_data_megaeth: dict[str, tuple[int, int]] = {
+    k: (v, z)
+    for k, (v, z) in {
+        "ETH_USDC": (3000, 60),  # generic values, there are no actual v4 pools
+        "USDC_USDT": (1400, 28),
+    }.items()
+}
+
+pool_data_celo: dict[str, tuple[int, int]] = {
+    k: (v, z)
+    for k, (v, z) in {
+        "ETH_USDC": (100, 1),
+        "USDC_USDT": (100, 1),
+    }.items()
+}
+
 
 def get_v3_fee(netname: str) -> int:
     """
-    Returns the default fee tier for Uniswap V3 for the current net.
+    Returns the default fee tier for Uniswap V3 for the current network.
     Used in testing.
     """
-    if netname == "bnb":
+    if netname == "bnb" or netname == "robinhood" or netname == "celo":
         return 100
+    elif netname == "avalanche" or netname == "xlayer":
+        return 500
     else:
         return 3000
 
@@ -456,6 +567,8 @@ def get_tokens(netname: str) -> dict[str, ChecksumAddress]:
         return tokens_avalanche
     elif netname == "bnb":
         return tokens_bnb
+    elif netname == "celo":
+        return tokens_celo
     elif netname == "monad":
         return tokens_monad
     elif netname == "robinhood":
@@ -464,6 +577,10 @@ def get_tokens(netname: str) -> dict[str, ChecksumAddress]:
         return tokens_zora
     elif netname == "worldchain":
         return tokens_worldchain
+    elif netname == "xlayer":
+        return tokens_xlayer
+    elif netname == "megaeth":
+        return tokens_megaeth
     else:
         raise ValueError(f"Unknown net '{netname}'")
 
@@ -493,12 +610,20 @@ def get_decimals(netname: str) -> dict[str, int]:
         return decimals_avalanche
     elif netname == "bnb":
         return decimals_bnb
+    elif netname == "celo":
+        return decimals_celo
     elif netname == "monad":
         return decimals_monad
     elif netname == "robinhood":
         return decimals_robinhood
+    elif netname == "zora":
+        return decimals_zora
     elif netname == "worldchain":
         return decimals_worldchain
+    elif netname == "xlayer":
+        return decimals_xlayer
+    elif netname == "megaeth":
+        return decimals_megaeth
     else:
         raise ValueError(f"Unknown net '{netname}'")
 
@@ -528,11 +653,19 @@ def get_pool_data(netname: str) -> dict[str, tuple[int, int]]:
         return pool_data_avalanche
     elif netname == "bnb":
         return pool_data_bnb
+    elif netname == "celo":
+        return pool_data_celo
     elif netname == "monad":
         return pool_data_monad
     elif netname == "robinhood":
         return pool_data_robinhood
+    elif netname == "zora":
+        return pool_data_zora
     elif netname == "worldchain":
         return pool_data_worldchain
+    elif netname == "xlayer":
+        return pool_data_xlayer
+    elif netname == "megaeth":
+        return pool_data_megaeth
     else:
         raise ValueError(f"Unknown net '{netname}'")
