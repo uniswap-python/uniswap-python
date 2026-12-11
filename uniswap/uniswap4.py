@@ -37,7 +37,7 @@ from .constants import (
     v4_actions,
     v4_actions_abis,
 )
-from .exceptions import InvalidToken
+from .exceptions import InsufficientBalance, InvalidToken
 from .token import ERC20Token
 from .types import (
     AddressLike,
@@ -1941,6 +1941,8 @@ class Uniswap4:
         """
         min_tokens_bought: int = int((1 - self.max_slippage) * qtycap)
 
+        self._check_input_balance(input_token, qty)
+
         ether_amount: int = 0
         if input_token == ETH_ADDRESS:
             ether_amount = qty
@@ -2029,6 +2031,8 @@ class Uniswap4:
         min_tokens_bought: int = int((1 - self.max_slippage) * qtycap)
 
         encoded_route = self.encode_path_keys_input(route, input_token)
+
+        self._check_input_balance(input_token, qty)
 
         ether_amount: int = 0
 
@@ -2138,6 +2142,8 @@ class Uniswap4:
             _route_legacy[-1] = self.position_manager_get_weth9()
             swap_recipient = ROUTER_ADDRESS
 
+        self._check_input_balance(input_token, qty)
+
         ether_amount: int = 0
 
         if input_token == ETH_ADDRESS:
@@ -2219,6 +2225,8 @@ class Uniswap4:
             _route_legacy[-1] = self.position_manager_get_weth9()
             swap_recipient = ROUTER_ADDRESS
 
+        self._check_input_balance(input_token, qty)
+
         ether_amount: int = 0
 
         if input_token == ETH_ADDRESS:
@@ -2292,6 +2300,8 @@ class Uniswap4:
         """
 
         amount_in_max: int = int((1 + self.max_slippage) * qtycap)
+
+        self._check_input_balance(input_token, amount_in_max)
 
         ether_amount: int = 0
         if input_token == ETH_ADDRESS:
@@ -2397,6 +2407,8 @@ class Uniswap4:
         encoded_route = self.encode_path_keys_output(route, output_token)
 
         input_token: str = _addr_to_str(encoded_route[0].intermediate_currency)  # type: ignore[arg-type]
+
+        self._check_input_balance(input_token, amount_in_max)
 
         ether_amount: int = 0
         if input_token == ETH_ADDRESS:
@@ -2511,6 +2523,8 @@ class Uniswap4:
             _route_legacy[-1] = self.position_manager_get_weth9()
             swap_recipient = ROUTER_ADDRESS
 
+        self._check_input_balance(input_token, amount_in_max)
+
         ether_amount: int = 0
 
         if input_token == ETH_ADDRESS:
@@ -2609,6 +2623,8 @@ class Uniswap4:
         if is_same_address(output_token, ETH_ADDRESS):
             _route_legacy[-1] = self.position_manager_get_weth9()
             swap_recipient = ROUTER_ADDRESS
+
+        self._check_input_balance(input_token, amount_in_max)
 
         ether_amount: int = 0
 
@@ -3805,6 +3821,18 @@ class Uniswap4:
             )
             symbol = str(_symbol)
         return ERC20Token(symbol, address, name, decimals)
+
+    def _check_input_balance(self, input_token: AddressLike | str, need: int) -> None:
+        """Raise InsufficientBalance before building a swap the account can't fund.
+
+        Same check as the V1-V3 client: the input amount for exact-input swaps, the
+        maximum input (including slippage) for exact-output swaps. Gas is not included.
+        """
+        balance = int(
+            self.get_token_balance(_str_to_addr(input_token), return_raw=True)
+        )
+        if need > balance:
+            raise InsufficientBalance(balance, need)
 
     def get_token_balance(
         self, erc20: AddressLike, return_raw: bool = False
