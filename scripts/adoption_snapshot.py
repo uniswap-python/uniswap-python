@@ -36,6 +36,7 @@ so a failed collector does not get committed as a successful snapshot.
 
 Version-split download counts require BigQuery — not yet wired; see TODO below.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -81,7 +82,9 @@ def _request_json(
             if retryable:
                 retry_after = e.headers.get("Retry-After") if e.headers else None
                 try:
-                    delay = min(int(retry_after), 30) if retry_after else 2 ** (attempt + 1)
+                    delay = (
+                        min(int(retry_after), 30) if retry_after else 2 ** (attempt + 1)
+                    )
                 except (TypeError, ValueError):
                     delay = 2 ** (attempt + 1)
                 # pypistats.org 429s with no Retry-After; give it a couple of seconds.
@@ -105,7 +108,9 @@ def _gh(path: str, token: str | None = None) -> tuple[dict | list | None, str | 
     return _request_json(url, headers)
 
 
-def _fetch_json(url: str, headers: dict | None = None) -> tuple[dict | None, str | None]:
+def _fetch_json(
+    url: str, headers: dict | None = None
+) -> tuple[dict | None, str | None]:
     data, err = _request_json(url, headers)
     if isinstance(data, list):
         return None, "expected JSON object, got list"
@@ -411,12 +416,12 @@ def format_markdown(m: dict) -> str:
     versions = m.get("pypi_versions", [])
 
     sections = [
-        f"# uniswap-python Adoption Snapshot",
-        f"",
+        "# uniswap-python Adoption Snapshot",
+        "",
         f"**Snapshot date**: {m['snapshot_at']}",
-        f"",
-        f"## GitHub",
-        f"",
+        "",
+        "## GitHub",
+        "",
         _md_table(
             ["Metric", "Value"],
             [
@@ -426,12 +431,16 @@ def format_markdown(m: dict) -> str:
                 ["Open Issues", gh.get("open_issues", "N/A")],
             ],
         ),
-        f"",
-        f"## GitHub Traffic (14-day window)",
-        f"",
+        "",
+        "## GitHub Traffic (14-day window)",
+        "",
     ]
 
-    traffic_err = traffic.get("error") or traffic.get("clones_error") or traffic.get("views_error")
+    traffic_err = (
+        traffic.get("error")
+        or traffic.get("clones_error")
+        or traffic.get("views_error")
+    )
     if "note" in traffic and not traffic_err:
         sections += [f"_{traffic['note']}_", ""]
     elif traffic_err:
@@ -444,7 +453,10 @@ def format_markdown(m: dict) -> str:
                     ["Clones (14d)", traffic.get("clones_14d", "N/A")],
                     ["Unique Cloners (14d)", traffic.get("unique_cloners_14d", "N/A")],
                     ["Views (14d)", traffic.get("views_14d", "N/A")],
-                    ["Unique Visitors (14d)", traffic.get("unique_visitors_14d", "N/A")],
+                    [
+                        "Unique Visitors (14d)",
+                        traffic.get("unique_visitors_14d", "N/A"),
+                    ],
                     [
                         "Daily series stored",
                         f"{len(traffic.get('clones_daily') or [])} clone-days / "
@@ -456,8 +468,8 @@ def format_markdown(m: dict) -> str:
         ]
 
     sections += [
-        f"## PyPI Downloads",
-        f"",
+        "## PyPI Downloads",
+        "",
         _md_table(
             ["Period", "Downloads"],
             [
@@ -466,16 +478,19 @@ def format_markdown(m: dict) -> str:
                 ["Last month", pypi.get("downloads_last_month", "N/A")],
             ],
         ),
-        f"",
+        "",
         f"_{pypi.get('version_split_note') or pypi.get('note', '')}_",
-        f"",
-        f"## Recent Releases",
-        f"",
+        "",
+        "## Recent Releases",
+        "",
         _md_table(
             ["Version", "Released"],
-            [[v.get("version", "?"), v.get("released", "?")[:10]] for v in versions[:5]],
+            [
+                [v.get("version", "?"), v.get("released", "?")[:10]]
+                for v in versions[:5]
+            ],
         ),
-        f"",
+        "",
     ]
 
     return "\n".join(sections)
@@ -625,9 +640,24 @@ def format_report(
         _md_table(
             ["Metric", "Baseline", "Current", "Delta"],
             [
-                ["Stars", bg.get("stars", "N/A"), cg.get("stars", "N/A"), _delta(bg.get("stars"), cg.get("stars"))],
-                ["Forks", bg.get("forks", "N/A"), cg.get("forks", "N/A"), _delta(bg.get("forks"), cg.get("forks"))],
-                ["Watchers", bg.get("watchers", "N/A"), cg.get("watchers", "N/A"), _delta(bg.get("watchers"), cg.get("watchers"))],
+                [
+                    "Stars",
+                    bg.get("stars", "N/A"),
+                    cg.get("stars", "N/A"),
+                    _delta(bg.get("stars"), cg.get("stars")),
+                ],
+                [
+                    "Forks",
+                    bg.get("forks", "N/A"),
+                    cg.get("forks", "N/A"),
+                    _delta(bg.get("forks"), cg.get("forks")),
+                ],
+                [
+                    "Watchers",
+                    bg.get("watchers", "N/A"),
+                    cg.get("watchers", "N/A"),
+                    _delta(bg.get("watchers"), cg.get("watchers")),
+                ],
             ],
         ),
         "",
@@ -640,12 +670,28 @@ def format_report(
         _md_table(
             ["Period", "Baseline", "Current", "Window delta"],
             [
-                ["Last day", bp.get("downloads_last_day", "N/A"), cp.get("downloads_last_day", "N/A"),
-                 _delta(bp.get("downloads_last_day"), cp.get("downloads_last_day"))],
-                ["Last week", bp.get("downloads_last_week", "N/A"), cp.get("downloads_last_week", "N/A"),
-                 _delta(bp.get("downloads_last_week"), cp.get("downloads_last_week"))],
-                ["Last month", bp.get("downloads_last_month", "N/A"), cp.get("downloads_last_month", "N/A"),
-                 _delta(bp.get("downloads_last_month"), cp.get("downloads_last_month"))],
+                [
+                    "Last day",
+                    bp.get("downloads_last_day", "N/A"),
+                    cp.get("downloads_last_day", "N/A"),
+                    _delta(bp.get("downloads_last_day"), cp.get("downloads_last_day")),
+                ],
+                [
+                    "Last week",
+                    bp.get("downloads_last_week", "N/A"),
+                    cp.get("downloads_last_week", "N/A"),
+                    _delta(
+                        bp.get("downloads_last_week"), cp.get("downloads_last_week")
+                    ),
+                ],
+                [
+                    "Last month",
+                    bp.get("downloads_last_month", "N/A"),
+                    cp.get("downloads_last_month", "N/A"),
+                    _delta(
+                        bp.get("downloads_last_month"), cp.get("downloads_last_month")
+                    ),
+                ],
             ],
         ),
         "",
@@ -660,7 +706,11 @@ def format_report(
 
 
 def _token_from_env() -> str | None:
-    return os.environ.get("ADOPTION_GITHUB_TOKEN") or os.environ.get("GITHUB_TOKEN") or None
+    return (
+        os.environ.get("ADOPTION_GITHUB_TOKEN")
+        or os.environ.get("GITHUB_TOKEN")
+        or None
+    )
 
 
 def main() -> None:
@@ -668,7 +718,9 @@ def main() -> None:
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--out", default="metrics", help="Output directory (default: metrics/)")
+    parser.add_argument(
+        "--out", default="metrics", help="Output directory (default: metrics/)"
+    )
     parser.add_argument(
         "--report",
         metavar="BASELINE.json",
@@ -706,7 +758,9 @@ def main() -> None:
             sys.exit(1)
         baseline = json.loads(baseline_path.read_text())
         current = collect_metrics(token, now=collected_at)
-        metrics_dir = Path(args.metrics_dir) if args.metrics_dir else baseline_path.parent
+        metrics_dir = (
+            Path(args.metrics_dir) if args.metrics_dir else baseline_path.parent
+        )
         snapshots = load_snapshots(metrics_dir)
         print(format_report(baseline, current, snapshots, now=collected_at.date()))
         errors = collection_errors(current, require_traffic=strict)
@@ -735,8 +789,10 @@ def main() -> None:
 
     gh = metrics.get("github", {})
     pypi = metrics.get("pypi", {})
-    print(f"Stars: {gh.get('stars', 'N/A')}  Forks: {gh.get('forks', 'N/A')}  "
-          f"PyPI/month: {pypi.get('downloads_last_month', 'N/A')}")
+    print(
+        f"Stars: {gh.get('stars', 'N/A')}  Forks: {gh.get('forks', 'N/A')}  "
+        f"PyPI/month: {pypi.get('downloads_last_month', 'N/A')}"
+    )
 
     if errors:
         print("Collector errors:", file=sys.stderr)
