@@ -58,8 +58,24 @@ def test_price_v4_uses_fee_and_standard_tick_spacing(monkeypatch, fee, tick_spac
         def get_token(self, address, abi_name="erc20"):
             return _get_token(address)
 
-        def get_price_input(self, token0, token1, qty, **kwargs):  # type: ignore[override]
-            calls.update(token0=token0, token1=token1, qty=qty, **kwargs)
+        def get_price_input(
+            self,
+            token0,
+            token1,
+            qty,
+            fee=None,
+            tick_spacing=None,
+            hooks=None,
+            hook_data=b"",
+            route=None,
+        ):
+            calls.update(
+                token0=token0,
+                token1=token1,
+                qty=qty,
+                fee=fee,
+                tick_spacing=tick_spacing,
+            )
             return 3000 * 10**6
 
     monkeypatch.setattr(cli, "Uniswap4", FakeUniswap4)
@@ -93,3 +109,22 @@ def test_price_fee_option_reaches_v3(monkeypatch):
 
     assert result.exit_code == 0, result.exception
     assert uni.get_price_input.call_args.kwargs["fee"] == 500
+
+
+def test_price_explicit_quantity_is_an_int(monkeypatch):
+    uni = Mock()
+    uni.netname = "mainnet"
+    uni.version = 3
+    uni.get_token.side_effect = _get_token
+    uni.get_price_input.return_value = 6000 * 10**6
+    monkeypatch.setattr(cli, "Uniswap", lambda *a, **k: uni)
+
+    result = CliRunner().invoke(
+        cli.main,
+        ["--version", "3", "price", "eth", "usdc", "--quantity", str(2 * 10**18)],
+    )
+
+    assert result.exit_code == 0, result.exception
+    qty = uni.get_price_input.call_args.kwargs["qty"]
+    assert qty == 2 * 10**18 and isinstance(qty, int)
+    assert float(result.stdout) == pytest.approx(6000.0)
