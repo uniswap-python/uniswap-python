@@ -1,0 +1,165 @@
+name: Pre-commit cross-chain test V4
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Pull request number"
+        required: true
+        type: string
+      commit_sha:
+        description: "Full 40-char SHA reviewed and trusted to run with Alchemy API key"
+        required: true
+        type: string
+
+env:
+  # The repo secret still points at a rate-limited Infura URL, so CI must use
+  # the public endpoint directly instead of preferring the secret on push runs.
+  PROVIDER_MAINNET: 'https://ethereum.publicnode.com'
+  PROVIDER_ARBITRUM: 'https://arb1.arbitrum.io/rpc'
+  PROVIDER_XDAI: 'https://rpc.ankr.com/gnosis'
+  PROVIDER_UNICHAIN: 'https://mainnet.unichain.org'
+  PROVIDER_OPTIMISM: 'https://mainnet.optimism.io'
+  PROVIDER_BASE: 'https://mainnet.base.org'
+  PROVIDER_POLYGON: 'https://polygon.publicnode.com' #there is a quasi-native with token
+  PROVIDER_INK: 'https://rpc-gel.inkonchain.com'
+  PROVIDER_SONEIUM: 'https://rpc.soneium.org/'
+  PROVIDER_AVALANCHE: 'https://api.avax.network/ext/bc/C/rpc'
+  PROVIDER_BNB: 'https://bsc-dataseed.bnbchain.org'
+  PROVIDER_MONAD: 'https://rpc-mainnet.monadinfra.com'
+  PROVIDER_ROBINHOOD: 'https://rpc.mainnet.chain.robinhood.com'
+jobs:
+  test:
+    name: test (v${{ matrix.uniswap-version }}, ${{ matrix.network }})
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        uniswap-version: [4]
+        provider: ['https://opt-mainnet.g.alchemy.com/v2/']
+        network: ["optimism"]
+        include:
+          - network: base
+            provider: https://mainnet.base.org
+            uniswap-version: 4
+          - network: unichain
+            provider: https://unichain-mainnet.g.alchemy.com/v2/
+            uniswap-version: 4
+          - network: polygon
+            provider: https://polygon-mainnet.g.alchemy.com/v2/
+            uniswap-version: 4       
+          - network: zora 
+            provider: https://zora-mainnet.g.alchemy.com/v2/
+            uniswap-version: 4
+          - network: worldchain
+            provider: https://worldchain-mainnet.g.alchemy.com/v2/
+            uniswap-version: 4
+          - network: xlayer
+            provider: https://xlayer-mainnet.g.alchemy.com/v2/
+            uniswap-version: 4
+          - network: ink
+            provider: https://ink-mainnet.g.alchemy.com/v2/
+            uniswap-version: 4
+          - network: soneium
+            provider: https://soneium-mainnet.g.alchemy.com/v2/
+            uniswap-version: 4
+          - network: avalanche
+            provider: https://avax-mainnet.g.alchemy.com/v2/
+            uniswap-version: 4
+          - network: bnb
+            provider: https://bnb-mainnet.g.alchemy.com/v2/
+            uniswap-version: 4
+          - network: celo
+            provider: https://celo-mainnet.g.alchemy.com/v2/
+            uniswap-version: 4
+          - network: monad
+            provider: https://monad-mainnet.g.alchemy.com/v2/
+            uniswap-version: 4
+          - network: megaeth
+            provider: https://megaeth-mainnet.g.alchemy.com/v2/
+            uniswap-version: 4
+          - network: robinhood
+            provider: https://robinhood-mainnet.g.alchemy.com/v2/
+            uniswap-version: 4
+
+    steps:
+    - name: Validate PR and commit SHA
+      id: pr
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR_NUMBER: ${{ inputs.pr_number }}
+        INPUT_SHA: ${{ inputs.commit_sha }}
+      run: |
+        if [[ ! "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
+          echo "::error::incorrect PR number: $PR_NUMBER"
+          exit 1
+        fi
+
+        INPUT_SHA_LOWER=$(echo "$INPUT_SHA" | tr '[:upper:]' '[:lower:]')
+        if [[ ! "$INPUT_SHA_LOWER" =~ ^[0-9a-f]{40}$ ]]; then
+          echo "::error::Incorrect SHA format, full SHA required: $INPUT_SHA"
+          exit 1
+        fi
+
+        MATCHED_SHA=$(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json commits \
+        --jq ".commits[].oid | select(. == \"$INPUT_SHA_LOWER\")" 2>/dev/null | head -n 1)
+
+        if [ -z "$MATCHED_SHA" ]; then
+          echo "::error::Commit $INPUT_SHA not found in PR #$PR_NUMBER (or PR not exist)"
+          exit 1
+        fi
+
+        echo "sha=$MATCHED_SHA" >> "$GITHUB_OUTPUT"
+
+    - name: Checkout PR commit
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ steps.pr.outputs.sha }}
+        persist-credentials: false
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    # Set up poetry cache, from https://github.com/python-poetry/poetry/blob/45a9b8f20384591d0a33ae876bcf23656f928ec0/.github/workflows/main.yml
+    - name: Get full python version
+      id: full-python-version
+      run: |
+        version=$(python3 -c "import sys; print('-'.join(str(v) for v in sys.version_info[:3]))")
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+    - name: Set up poetry
+      run: |
+        python -m pip install --upgrade pip poetry
+        poetry config virtualenvs.in-project true
+
+    - name: Set up cache
+      uses: actions/cache@v4
+      id: cache
+      with:
+        path: .venv
+        key: venv-${{ runner.os }}-${{ steps.full-python-version.outputs.version }}-${{ hashFiles('**/poetry.lock') }}
+
+    - name: Ensure cache is healthy
+      if: steps.cache.outputs.cache-hit == 'true'
+      run: timeout 10s poetry run pip --version || rm -rf .venv
+
+    - name: Install dependencies
+      run: |
+        poetry install
+
+    - name: Install Foundry
+      uses: foundry-rs/foundry-toolchain@v1
+      with:
+        version: 1.8.6
+
+    - name: Test
+      env:
+        # Use the secret if available, otherwise fallback to the public key
+        PROVIDER: '${{ matrix.provider }}${{ !contains(fromJSON(''["base", "arbitrum"]''), matrix.network) && secrets.ALCHEMY_API_KEY || ''''}}'
+        NETWORK: ${{ matrix.network }}
+        UNISWAP_VERSION: ${{ matrix.uniswap-version }}
+      run: |
+        make test TESTARGS=" tests/test_*uniswap4.py  -m crosschain"

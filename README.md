@@ -61,6 +61,7 @@ To run the full test suite, in the project directory set the `PROVIDER` env vari
 ```sh
 poetry install
 export PROVIDER= # URL of provider, e.g. https://mainnet.infura.io/v3/...
+export NETWORK= # Network name, e.g. mainnet, arbitrum etc
 make test
 # or...
 poetry run pytest --capture=no  # doesn't capture output (verbose)
@@ -71,7 +72,7 @@ poetry run pytest --capture=no  # doesn't capture output (verbose)
 Development of this library has been funded by:
 
 * The **[Uniswap Grants Program](https://www.uniswapfoundation.org/grants)**, which awarded a $15k grant (2021) that funded the development of Uniswap v3 support.
-* **Community donations** through [Gitcoin Grants](https://gitcoin.co/grants/2631/uniswap-python), which were used to compensate contributors (see [#181](https://github.com/uniswap-python/uniswap-python/discussions/181)).
+* **Community donations** through Gitcoin Grants, which were used to compensate contributors (see [#181](https://github.com/uniswap-python/uniswap-python/discussions/181)).
 * **[Superuser Labs](https://superuserlabs.org/)**, Erik's company, which has sponsored continued development and maintenance, including funding [@liquid-8](https://github.com/liquid-8)'s work on Uniswap v4 support.
 
 ## Authors
@@ -91,8 +92,12 @@ Contributors also earn this beautiful [GitPOAP](https://gitpoap.notion.site/What
 
 _0.9.0_
 * Added: Async versions of Uniswap V2-V4
-* Added: V2 and V3 custom routes (untested)
+* Added: V2 and V3 custom routes for quoting and swaps in Uniswap/AsyncUniswap
+* Added: Single- and multi-hop V2 and V3 swaps via UnivesalRouter in Uniswap4/AsyncUniswap4
+* Added: UniversalRouter v2.1.2; supports the full set of commands and actions
 * Added: Async pool cache service for Uniswap V4
+* Changed: Default version is 3 in Uniswap/AsyncUniswap
+* Changed: chain ID 56 resolves to Uniswap v2 contracts
 * Removed: V1 support
 
 _0.8.0_
