@@ -7,8 +7,8 @@ from click.testing import CliRunner
 from uniswap.cli import main
 
 pytestmark = pytest.mark.skipif(
-    os.getenv("UNISWAP_VERSION") == "4",
-    reason="Not supported in v4",
+    os.getenv("NETWORK", "mainnet") != "mainnet",
+    reason="Token shorthands and pool choices below are mainnet ones",
 )
 
 
@@ -33,8 +33,10 @@ def test_get_price_stables():
     if os.getenv("UNISWAP_VERSION") == "1":
         pytest.skip("Not supported in v1")
 
+    # v4's 0.3% DAI/USDC pool is thin; the deep stable pools are 0.01%
+    fee = ["--fee", "100"] if os.getenv("UNISWAP_VERSION") == "4" else []
     runner = CliRunner(mix_stderr=False)
-    result = runner.invoke(main, ["price", "dai", "usdc"])
+    result = runner.invoke(main, ["price", "dai", "usdc", *fee])
     print_result(result)
     assert result.exit_code == 0
 
