@@ -8,3 +8,9 @@ repos:
       args: [ --fix ]
     # Run the formatter.
     - id: ruff-format
+- repo: https://github.com/pre-commit/pre-commit-hooks
+  rev: v6.0.0
+  hooks:
+    # Keep line endings LF (see .gitattributes)
+    - id: mixed-line-ending
+      args: [ --fix=lf ]

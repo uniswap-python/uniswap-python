@@ -2,6 +2,7 @@
 
 No network. The grant D4 report must not subtract two rolling 14-day windows.
 """
+
 from __future__ import annotations
 
 import importlib.util

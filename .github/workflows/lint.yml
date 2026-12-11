@@ -1,0 +1,20 @@
+name: Lint
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pre-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+      # Runs the hooks in .pre-commit-config.yaml (ruff check, ruff format, LF line endings)
+      - run: uvx prek run --all-files --show-diff-on-failure
