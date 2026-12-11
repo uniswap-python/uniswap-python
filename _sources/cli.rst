@@ -22,6 +22,12 @@ Example usage
     $ unipy price WETH 0xdac17f958d2ee523a2206206994597c13d831ec7
     3348.128969
 
+    # Quote from a specific fee tier (here the 0.05% pool)
+    $ unipy price --fee 500 ETH USDC
+
+    # Quote from Uniswap v4 (pool with the standard tick spacing for --fee, no hooks)
+    $ unipy --version 4 price --fee 100 DAI USDC
+
     # Get token metadata from its ERC20 contract
     $ unipy token 0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2
     {'name': 'Wrapped Ether', 'symbol': 'WETH', 'decimals': 18}

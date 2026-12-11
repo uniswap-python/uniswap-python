@@ -441,6 +441,12 @@ $<span class="w"> </span>unipy<span class="w"> </span>price<span class="w"> </sp
 $<span class="w"> </span>unipy<span class="w"> </span>price<span class="w"> </span>WETH<span class="w"> </span>0xdac17f958d2ee523a2206206994597c13d831ec7
 <span class="m">3348</span>.128969
 
+<span class="c1"># Quote from a specific fee tier (here the 0.05% pool)</span>
+$<span class="w"> </span>unipy<span class="w"> </span>price<span class="w"> </span>--fee<span class="w"> </span><span class="m">500</span><span class="w"> </span>ETH<span class="w"> </span>USDC
+
+<span class="c1"># Quote from Uniswap v4 (pool with the standard tick spacing for --fee, no hooks)</span>
+$<span class="w"> </span>unipy<span class="w"> </span>--version<span class="w"> </span><span class="m">4</span><span class="w"> </span>price<span class="w"> </span>--fee<span class="w"> </span><span class="m">100</span><span class="w"> </span>DAI<span class="w"> </span>USDC
+
 <span class="c1"># Get token metadata from its ERC20 contract</span>
 $<span class="w"> </span>unipy<span class="w"> </span>token<span class="w"> </span>0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2
 <span class="o">{</span><span class="s1">&#39;name&#39;</span>:<span class="w"> </span><span class="s1">&#39;Wrapped Ether&#39;</span>,<span class="w"> </span><span class="s1">&#39;symbol&#39;</span>:<span class="w"> </span><span class="s1">&#39;WETH&#39;</span>,<span class="w"> </span><span class="s1">&#39;decimals&#39;</span>:<span class="w"> </span><span class="m">18</span><span class="o">}</span>
@@ -472,7 +478,7 @@ $<span class="w"> </span>unipy<span class="w"> </span>tokendb<span class="w"> </
 <span class="sig-name descname"><span class="pre">--version</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;version&gt;</span></span><a class="headerlink" href="#cmdoption-unipy-version" title="Link to this definition">#</a></dt>
 <dd><dl class="field-list simple">
 <dt class="field-odd">Options<span class="colon">:</span></dt>
-<dd class="field-odd"><p>1 | 2 | 3</p>
+<dd class="field-odd"><p>1 | 2 | 3 | 4</p>
 </dd>
 </dl>
 </dd></dl>
@@ -494,6 +500,20 @@ $<span class="w"> </span>unipy<span class="w"> </span>tokendb<span class="w"> </
 <dt class="sig sig-object std" id="cmdoption-unipy-price-quantity">
 <span class="sig-name descname"><span class="pre">--quantity</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;quantity&gt;</span></span><a class="headerlink" href="#cmdoption-unipy-price-quantity" title="Link to this definition">#</a></dt>
 <dd><p>Quantity of output tokens to get price of. Falls back to one full unit of the input token by default (10**18 for WETH, for example).</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-price-fee">
+<span class="sig-name descname"><span class="pre">--fee</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;fee&gt;</span></span><a class="headerlink" href="#cmdoption-unipy-price-fee" title="Link to this definition">#</a></dt>
+<dd><p>Pool fee tier in hundredths of a bip (3000 = 0.3%). Ignored by v1 and v2. On v4, picks the pool with the standard tick spacing for that fee and no hooks.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Default<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">3000</span></code></p>
+</dd>
+<dt class="field-even">Options<span class="colon">:</span></dt>
+<dd class="field-even"><p>100 | 500 | 3000 | 10000</p>
+</dd>
+</dl>
 </dd></dl>
 
 <p class="rubric">Arguments</p>
