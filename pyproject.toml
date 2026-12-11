@@ -55,6 +55,7 @@ pydata-sphinx-theme = "*"
 [tool.pytest.ini_options]
 log_cli = false  # to print logs during tests, set to true
 #log_level = "NOTSET"
+markers = ["crosschain: cross-chain tests",]
 
 [tool.ruff.lint]
 ignore = ["E402", "E501"]
