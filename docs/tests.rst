@@ -36,8 +36,12 @@ Test results
 +---------------+--------+------+------+
 |``MegaETH``    | -      | -    | \*    |
 +---------------+--------+------+------+
+|``Tempo``      | -      | -    | -    |
++---------------+--------+------+------+
 |``Robinhood``  | X      | X    | X    |
 +---------------+--------+------+------+
-X = tested
-- = skipped, no liquidity pools
-\* = quoting and swaps tests were skipped
+X  = tested;
+-  = skipped, no liquidity pools;
+\* = quoting and swaps tests were skipped,
+will be added when pools are seeded
+or users issues occure
