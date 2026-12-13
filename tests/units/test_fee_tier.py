@@ -1,10 +1,9 @@
-﻿from typing import Any
+from typing import Any
 
 import pytest
 
 from uniswap.fee import FeeTier, validate_fee_tier
 from uniswap.exceptions import InvalidFeeTier
-
 
 
 @pytest.mark.parametrize("version", [1, 2])
