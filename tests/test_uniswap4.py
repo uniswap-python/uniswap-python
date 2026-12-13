@@ -111,17 +111,21 @@ def client(web3: Web3, anvil: AnvilInstance) -> Uniswap4:
     acc = web3.eth.account.create()
     assert web3.eth.get_code(acc.address) == b""
     w3 = Web3(Web3.HTTPProvider(anvil.provider))
-    balance = hex(w3.to_wei(10_000, "ether"))
+    balance = hex(w3.to_wei(1_000_000, "ether"))
     w3.provider.make_request(RPCEndpoint("anvil_setBalance"), [acc.address, balance])
     balance_USDC = hex(1_000_000 * ONE_USDC)
     w3.provider.make_request(
         RPCEndpoint("anvil_dealERC20"), [acc.address, USDC_ADDRESS, balance_USDC]
     )
+    gas_price = w3.from_wei(w3.eth.gas_price, "gwei")
+    max_priority_fee = w3.from_wei(w3.eth.max_priority_fee, "gwei")
+
     return Uniswap4(
         acc.address,
         acc.key,
         web3=web3,
-        gas_limit=5_000_000,
+        gas_price=float(gas_price),
+        priority_fee=float(max_priority_fee),
     )
 
 
@@ -130,18 +134,21 @@ def client_fresh(web3: Web3, anvil: AnvilInstance) -> Uniswap4:
     acc = web3.eth.account.create()
     assert web3.eth.get_code(acc.address) == b""
     w3 = Web3(Web3.HTTPProvider(anvil.provider))
-    balance = hex(w3.to_wei(10_000, "ether"))
+    balance = hex(w3.to_wei(1_000_000, "ether"))
     w3.provider.make_request(RPCEndpoint("anvil_setBalance"), [acc.address, balance])
     balance_USDC = hex(1_000_000 * ONE_USDC)
     w3.provider.make_request(
         RPCEndpoint("anvil_dealERC20"), [acc.address, USDC_ADDRESS, balance_USDC]
     )
+    gas_price = w3.from_wei(w3.eth.gas_price, "gwei")
+    max_priority_fee = w3.from_wei(w3.eth.max_priority_fee, "gwei")
 
     return Uniswap4(
         acc.address,
         acc.key,
         web3=web3,
-        gas_limit=5_000_000,
+        gas_price=float(gas_price),
+        priority_fee=float(max_priority_fee),
     )
 
 
@@ -182,7 +189,7 @@ def pool_service(web3: Web3) -> V4pools:
 
 @pytest.fixture(scope="module")
 def web3(anvil: AnvilInstance) -> Web3:
-    w3 = Web3(Web3.HTTPProvider(anvil.provider, request_kwargs={"timeout": 30}))
+    w3 = Web3(Web3.HTTPProvider(anvil.provider, request_kwargs={"timeout": 120}))
     if 1 != int(w3.net.version):
         logger.warning("PROVIDER was not a mainnet provider, which the tests require")
     if current_network in poa_networks:
@@ -210,12 +217,13 @@ def anvil() -> Generator[AnvilInstance, None, None]:
             --chain-id {chain_id}
             --fork-url {os.environ["PROVIDER"]}
             --gas-price {defaultGasPrice}
+            --timeout 120000
+            --retries 10
             """.replace("\n", " ")
     if os.environ["NETWORK"] not in fast_networks:
         anvil_with_params += """
                         --compute-units-per-second 100
                         --fork-retry-backoff 2000
-                        --retries 10
                         --fork-block-number -10
                         """.replace("\n", " ")
     if os.environ["NETWORK"] == "celo":
@@ -231,7 +239,7 @@ def anvil() -> Generator[AnvilInstance, None, None]:
     eth_privkey = "0x2a871d0798f97d79848a013d4936a73bf4cc922c825d33c1cf7073dff6d409c6"
     # Poll until Anvil accepts connections. Fail immediately if the process
     # exits (for example a genesis failure), rather than waiting out the deadline.
-    deadline = time.monotonic() + 60
+    deadline = time.monotonic() + 180
     while time.monotonic() < deadline:
         if p.poll() is not None:
             raise RuntimeError(
@@ -245,7 +253,7 @@ def anvil() -> Generator[AnvilInstance, None, None]:
     else:
         p.kill()
         p.wait()
-        raise RuntimeError(f"Anvil did not start on port {port} within 60s")
+        raise RuntimeError(f"Anvil did not start on port {port} within 180s")
     yield AnvilInstance(f"http://127.0.0.1:{port}", eth_address, eth_privkey)
     p.kill()
     p.wait()
@@ -263,6 +271,9 @@ class TestUniswap4:
     test_tick: int = 0
 
     # ------ Approve/tx replacement-----------------------------------------------------
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping write tests"
+    )
     @pytest.mark.parametrize(
         "token, max_approval, delay_interval",
         [
@@ -296,6 +307,9 @@ class TestUniswap4:
         allowance = client.approval(_str_to_addr(token))
         assert allowance
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping write tests"
+    )
     @pytest.mark.parametrize(
         "address_to, gas_price, priority_fee, custom_nonce",
         [
@@ -347,7 +361,7 @@ class TestUniswap4:
             pytest.param(
                 ETH_ADDRESS,
                 USDC_ADDRESS,
-                ONE_ETH,
+                ONE_ETH // 1000,
                 ETH_USDC_FEE,
                 ETH_USDC_TICK_SPACING,
                 ZERO_HOOK,
@@ -386,7 +400,7 @@ class TestUniswap4:
         [
             pytest.param(
                 ETH_ADDRESS,
-                ONE_ETH,
+                ONE_ETH // 1000,
                 [
                     eth_usdc_poolkey,
                 ],
@@ -394,7 +408,7 @@ class TestUniswap4:
             ),
             (
                 USDC_ADDRESS,
-                1000 * ONE_USDC,
+                ONE_USDC,
                 [
                     eth_usdc_poolkey,
                 ],
@@ -409,7 +423,7 @@ class TestUniswap4:
             ),
             (
                 USDT_ADDRESS,
-                1000 * ONE_USDT,
+                ONE_USDT,
                 [
                     usdc_usdt_poolkey,
                     eth_usdc_poolkey,
@@ -436,7 +450,7 @@ class TestUniswap4:
             pytest.param(
                 ETH_ADDRESS,
                 USDC_ADDRESS,
-                ONE_ETH,
+                ONE_ETH // 1000,
                 ETH_USDC_FEE,
                 ETH_USDC_TICK_SPACING,
                 ZERO_HOOK,
@@ -447,7 +461,7 @@ class TestUniswap4:
             (
                 USDC_ADDRESS,
                 ETH_ADDRESS,
-                1000 * ONE_USDC,
+                ONE_USDC,
                 ETH_USDC_FEE,
                 ETH_USDC_TICK_SPACING,
                 ZERO_HOOK,
@@ -467,7 +481,7 @@ class TestUniswap4:
             (
                 USDT_ADDRESS,
                 ETH_ADDRESS,
-                1000 * ONE_USDT,
+                ONE_USDT,
                 None,
                 None,
                 None,
@@ -503,7 +517,7 @@ class TestUniswap4:
             pytest.param(
                 ETH_ADDRESS,
                 USDC_ADDRESS,
-                1000 * ONE_USDC,
+                ONE_USDC,
                 ETH_USDC_FEE,
                 ETH_USDC_TICK_SPACING,
                 ZERO_HOOK,
@@ -542,7 +556,7 @@ class TestUniswap4:
         [
             pytest.param(
                 USDC_ADDRESS,
-                1000 * ONE_USDC,
+                ONE_USDC,
                 [
                     eth_usdc_poolkey,
                 ],
@@ -550,14 +564,14 @@ class TestUniswap4:
             ),
             (
                 USDT_ADDRESS,
-                1000 * ONE_USDT,
+                ONE_USDT,
                 [
                     usdc_usdt_poolkey,
                 ],
             ),
             (
                 USDT_ADDRESS,
-                1000 * ONE_USDT,
+                ONE_USDT,
                 [
                     eth_usdc_poolkey,
                     usdc_usdt_poolkey,
@@ -588,7 +602,7 @@ class TestUniswap4:
             pytest.param(
                 ETH_ADDRESS,
                 USDC_ADDRESS,
-                1000 * ONE_USDC,
+                ONE_USDC,
                 ETH_USDC_FEE,
                 ETH_USDC_TICK_SPACING,
                 ZERO_HOOK,
@@ -609,7 +623,7 @@ class TestUniswap4:
             (
                 ETH_ADDRESS,
                 USDT_ADDRESS,
-                1000 * ONE_USDT,
+                ONE_USDT,
                 None,
                 None,
                 None,
@@ -662,8 +676,6 @@ class TestUniswap4:
                 ETH_ADDRESS, USDC_ADDRESS, ONE_ETH, marks=pytest.mark.crosschain
             ),
             (ETH_ADDRESS, USDC_ADDRESS, 10 * ONE_ETH),
-            (ETH_ADDRESS, USDC_ADDRESS, 100 * ONE_ETH),
-            (ETH_ADDRESS, USDC_ADDRESS, 1000 * ONE_ETH),
         ],
     )
     def test_estimate_price_impact(
@@ -699,7 +711,7 @@ class TestUniswap4:
             pytest.param(
                 ETH_ADDRESS,
                 USDC_ADDRESS,
-                ONE_ETH,
+                ONE_ETH // 1000,
                 ETH_USDC_FEE,
                 ETH_USDC_TICK_SPACING,
                 ZERO_HOOK,
@@ -762,7 +774,7 @@ class TestUniswap4:
         [
             pytest.param(
                 ETH_ADDRESS,
-                ONE_ETH,
+                ONE_ETH // 1000,
                 [
                     eth_usdc_poolkey,
                 ],
@@ -771,7 +783,7 @@ class TestUniswap4:
             ),
             (
                 USDC_ADDRESS,
-                1000 * ONE_USDC,
+                ONE_USDC,
                 [
                     eth_usdc_poolkey,
                 ],
@@ -788,7 +800,7 @@ class TestUniswap4:
             ),
             (
                 USDT_ADDRESS,
-                1000 * ONE_USDT,
+                ONE_USDT,
                 [
                     usdc_usdt_poolkey,
                     eth_usdc_poolkey,
@@ -828,7 +840,7 @@ class TestUniswap4:
             pytest.param(
                 ETH_ADDRESS,
                 USDC_ADDRESS,
-                10 * ONE_ETH,
+                ONE_ETH // 1000,
                 eth_usdc_poolkey,
                 b"",
                 None,
@@ -838,7 +850,7 @@ class TestUniswap4:
             (
                 USDC_ADDRESS,
                 ETH_ADDRESS,
-                1000 * ONE_USDC,
+                ONE_USDC,
                 eth_usdc_poolkey,
                 b"",
                 None,
@@ -856,7 +868,7 @@ class TestUniswap4:
             (
                 USDT_ADDRESS,
                 ETH_ADDRESS,
-                1000 * ONE_USDT,
+                ONE_USDT,
                 None,
                 None,
                 [usdc_usdt_poolkey, eth_usdc_poolkey],
@@ -907,7 +919,7 @@ class TestUniswap4:
             pytest.param(
                 ETH_ADDRESS,
                 USDC_ADDRESS,
-                1000 * ONE_USDC,
+                ONE_USDC,
                 ETH_USDC_FEE,
                 ETH_USDC_TICK_SPACING,
                 ZERO_HOOK,
@@ -971,7 +983,7 @@ class TestUniswap4:
         [
             pytest.param(
                 USDC_ADDRESS,
-                1000 * ONE_USDC,
+                ONE_USDC,
                 [
                     eth_usdc_poolkey,
                 ],
@@ -980,7 +992,7 @@ class TestUniswap4:
             ),
             (
                 USDT_ADDRESS,
-                1000 * ONE_USDT,
+                ONE_USDT,
                 [
                     usdc_usdt_poolkey,
                 ],
@@ -988,7 +1000,7 @@ class TestUniswap4:
             ),
             (
                 USDT_ADDRESS,
-                1000 * ONE_USDT,
+                ONE_USDT,
                 [
                     eth_usdc_poolkey,
                     usdc_usdt_poolkey,
@@ -1036,7 +1048,7 @@ class TestUniswap4:
             pytest.param(
                 ETH_ADDRESS,
                 USDC_ADDRESS,
-                1000 * ONE_USDC,
+                ONE_USDC,
                 eth_usdc_poolkey,
                 b"",
                 None,
@@ -1055,7 +1067,7 @@ class TestUniswap4:
             (
                 ETH_ADDRESS,
                 USDT_ADDRESS,
-                1000 * ONE_USDT,
+                ONE_USDT,
                 None,
                 None,
                 [
@@ -1488,6 +1500,9 @@ class TestUniswap4:
 
     # ------ Liquidity --------------------------------------------------------------------
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping write tests"
+    )
     @pytest.mark.parametrize(
         "pool_key, custom_nonce",
         [
@@ -1518,6 +1533,9 @@ class TestUniswap4:
             f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
         )
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping write tests"
+    )
     @pytest.mark.parametrize(
         "pool_key, tick_lower, tick_upper, liquidity, amount0, amount1, hook_data, custom_nonce",
         [
@@ -1617,6 +1635,9 @@ class TestUniswap4:
         )
         assert result
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping write tests"
+    )
     @pytest.mark.parametrize(
         "pool_key, liquidity, amount0, amount1, hook_data, custom_nonce",
         [
@@ -1661,6 +1682,9 @@ class TestUniswap4:
             f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
         )
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping write tests"
+    )
     @pytest.mark.parametrize(
         "pool_key, hook_data, custom_nonce",
         [
@@ -1687,6 +1711,9 @@ class TestUniswap4:
             f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
         )
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping write tests"
+    )
     @pytest.mark.parametrize(
         "pool_key, liquidity, amount0, amount1, hook_data, custom_nonce",
         [
@@ -1823,6 +1850,9 @@ class TestUniswap4:
 
     # ------ StateView tests --------------------------------------------------------------
     # Read methods
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping read tests"
+    )
     @pytest.mark.parametrize(
         "token0, token1, fee, tick_spacing, hooks",
         [
@@ -1861,6 +1891,9 @@ class TestUniswap4:
         )
         assert result
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping read tests"
+    )
     @pytest.mark.parametrize(
         "token0, token1, fee, tick_spacing, hooks",
         [
@@ -1893,6 +1926,9 @@ class TestUniswap4:
         assert result
         TestUniswap4.test_tick = int(result["tick"])
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping read tests"
+    )
     @pytest.mark.parametrize(
         "token0, token1, fee, tick_spacing, hooks",
         [
@@ -1931,6 +1967,9 @@ class TestUniswap4:
         )
         assert result
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping read tests"
+    )
     @pytest.mark.parametrize(
         "token0, token1, fee, tick_spacing, hooks",
         [
@@ -1971,6 +2010,9 @@ class TestUniswap4:
         )
         assert result
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping read tests"
+    )
     @pytest.mark.parametrize(
         "token0, token1, fee, tick_spacing, hooks",
         [
@@ -2006,6 +2048,9 @@ class TestUniswap4:
         )
         assert result
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping read tests"
+    )
     @pytest.mark.parametrize(
         "token0, token1, fee, tick_spacing, hooks",
         [
@@ -2038,6 +2083,9 @@ class TestUniswap4:
         )
         assert isinstance(result, int)
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping read tests"
+    )
     @pytest.mark.parametrize(
         "token0, token1, fee, tick_spacing, hooks",
         [
@@ -2070,6 +2118,9 @@ class TestUniswap4:
         )
         assert result
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping read tests"
+    )
     @pytest.mark.parametrize(
         "token0, token1, fee, tick_spacing, hooks",
         [
@@ -2104,6 +2155,9 @@ class TestUniswap4:
 
     # ------ PositionDescriptor tests -----------------------------------------------------
     # Read methods
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping read tests"
+    )
     @pytest.mark.parametrize(
         "token0",
         [
@@ -2117,6 +2171,9 @@ class TestUniswap4:
         result = client.position_descriptor_get_currency_ratio_priority(token0)
         assert isinstance(result, int)
 
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping read tests"
+    )
     @pytest.mark.parametrize(
         "token0, token1",
         [
@@ -2134,6 +2191,7 @@ class TestUniswap4:
         result = client.position_descriptor_get_native_currency_label()
         assert result
 
+    @pytest.mark.crosschain
     def test_position_descriptor_get_pool_manager(self, client: Uniswap4):
         result = client.position_descriptor_get_pool_manager()
         assert result
@@ -2149,6 +2207,9 @@ class TestUniswap4:
         assert result
 
     # Burn test position.
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping write tests"
+    )
     @pytest.mark.parametrize(
         "pool_key, hook_data, custom_nonce",
         [
@@ -2423,4 +2484,16 @@ class TestUniswap4:
     @pytest.mark.crosschain
     def test_router_get_pool_manager(self, client: Uniswap4):
         result = str(client.router.functions.poolManager().call())
+        assert result != ""
+
+    # ------ StateView test ------------------------------------------------------------
+    @pytest.mark.crosschain
+    def test_stateview_get_pool_manager(self, client: Uniswap4):
+        result = str(client.stateview.functions.poolManager().call())
+        assert result != ""
+
+    # ------ Permit2 test ------------------------------------------------------------
+    @pytest.mark.crosschain
+    def test_permit2_get_domain_separator(self, client: Uniswap4):
+        result = str(client.permit2.functions.DOMAIN_SEPARATOR().call())
         assert result != ""

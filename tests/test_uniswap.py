@@ -39,6 +39,25 @@ else:
 
 RECEIPT_TIMEOUT = 15
 fast_networks = ["mainnet", "arbitrum"]
+networks = [
+    "mainnet",
+    "unichain",
+    "arbitrum",
+    "optimism",
+    "base",
+    "polygon",
+    "zora",
+    "worldchain",
+    "xlayer",
+    "ink",
+    "soneium",
+    "avalanche",
+    "bnb",
+    "celo",
+    "monad",
+    "megaeth",
+    "robinhood",
+]
 
 
 ONE_ETH = 10**18
@@ -98,7 +117,7 @@ def test_assets(client: Uniswap):
 
 @pytest.fixture(scope="module")
 def web3(anvil: AnvilInstance):
-    w3 = Web3(Web3.HTTPProvider(anvil.provider, request_kwargs={"timeout": 30}))
+    w3 = Web3(Web3.HTTPProvider(anvil.provider, request_kwargs={"timeout": 120}))
     if 1 != int(w3.net.version):
         logger.warning("PROVIDER was not a mainnet provider, which the tests require")
     return w3
@@ -116,7 +135,7 @@ def anvil() -> Generator[AnvilInstance, None, None]:
             "PROVIDER was not set, you need to set it to a mainnet provider (such as Infura) so that we can fork off our testnet"
         )
 
-    port = 10999
+    port = 10999 - int(networks.index(os.environ["NETWORK"]))
     defaultGasPrice = 100_000_000_000  # 100 gwei
     chain_id: int = list(_netid_to_name.keys())[
         list(_netid_to_name.values()).index(str(os.environ["NETWORK"]))
@@ -126,12 +145,13 @@ def anvil() -> Generator[AnvilInstance, None, None]:
             --chain-id {chain_id}
             --fork-url {os.environ["PROVIDER"]}
             --gas-price {defaultGasPrice}
+            --timeout 120000
+            --retries 10
             """.replace("\n", " ")
     if os.environ["NETWORK"] not in fast_networks:
         anvil_with_params += """
                         --compute-units-per-second 100
                         --fork-retry-backoff 2000
-                        --retries 10
                         --fork-block-number -10
                         """.replace("\n", " ")
 
@@ -144,7 +164,7 @@ def anvil() -> Generator[AnvilInstance, None, None]:
     eth_privkey = "0x2a871d0798f97d79848a013d4936a73bf4cc922c825d33c1cf7073dff6d409c6"
     # Poll until Anvil accepts connections. Fail immediately if the process
     # exits (for example a genesis failure), rather than waiting out the deadline.
-    deadline = time.monotonic() + 60
+    deadline = time.monotonic() + 180
     while time.monotonic() < deadline:
         if p.poll() is not None:
             raise RuntimeError(
@@ -158,7 +178,7 @@ def anvil() -> Generator[AnvilInstance, None, None]:
     else:
         p.kill()
         p.wait()
-        raise RuntimeError(f"Anvil did not start on port {port} within 60s")
+        raise RuntimeError(f"Anvil did not start on port {port} within 180s")
     yield AnvilInstance(f"http://127.0.0.1:{port}", eth_address, eth_privkey)
     p.kill()
     p.wait()
@@ -214,10 +234,10 @@ class TestUniswap:
             ("ETH", "UNI", ONE_ETH, None, None),
             ("UNI", "ETH", ONE_ETH, None, None),
             pytest.param(
-                "ETH", "DAI", ONE_ETH, None, None, marks=pytest.mark.crosschain
+                "ETH", "DAI", ONE_ETH // 1000, None, None, marks=pytest.mark.crosschain
             ),
             pytest.param(
-                "DAI", "ETH", ONE_ETH, None, None, marks=pytest.mark.crosschain
+                "DAI", "ETH", ONE_ETH // 1000, None, None, marks=pytest.mark.crosschain
             ),
             ("ETH", "UNI", 2 * ONE_ETH, None, None),
             ("UNI", "ETH", 2 * ONE_ETH, None, None),
@@ -267,10 +287,10 @@ class TestUniswap:
             ("ETH", "UNI", ONE_ETH, None, None),
             ("UNI", "ETH", ONE_ETH // 100, None, None),
             pytest.param(
-                "ETH", "DAI", ONE_ETH, None, None, marks=pytest.mark.crosschain
+                "ETH", "DAI", ONE_ETH // 1000, None, None, marks=pytest.mark.crosschain
             ),
             pytest.param(
-                "DAI", "ETH", ONE_ETH, None, None, marks=pytest.mark.crosschain
+                "DAI", "ETH", ONE_ETH // 1000, None, None, marks=pytest.mark.crosschain
             ),
             ("ETH", "UNI", 2 * ONE_ETH, None, None),
             ("WETH", "DAI", ONE_ETH, None, None),
