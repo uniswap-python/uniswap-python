@@ -24,6 +24,18 @@ tokens_rinkeby: dict[str, ChecksumAddress] = {
     }.items()
 }
 
+tokens_sepolia: dict[str, ChecksumAddress] = {
+    k: Web3.to_checksum_address(v)
+    for k, v in {
+        "ETH": "0x0000000000000000000000000000000000000000",
+        "WETH": "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14",
+        "DAI": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+        "USDC": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+        "USDT": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+        "UNI": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+    }.items()
+}
+
 tokens_arbitrum: dict[str, ChecksumAddress] = {
     k: Web3.to_checksum_address(v)
     for k, v in {
@@ -581,6 +593,8 @@ def get_tokens(netname: str) -> dict[str, ChecksumAddress]:
         return tokens_xlayer
     elif netname == "megaeth":
         return tokens_megaeth
+    elif netname == "sepolia":
+        return tokens_sepolia
     else:
         raise ValueError(f"Unknown net '{netname}'")
 
