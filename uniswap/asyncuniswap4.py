@@ -72,6 +72,7 @@ class AsyncUniswap4:
     address: AddressLike
     last_nonce: Nonce
     _nonce_lock: asyncio.Lock
+    net_name: str
 
     def __init__(
         self,

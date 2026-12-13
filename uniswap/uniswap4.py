@@ -71,6 +71,7 @@ class Uniswap4:
     w3: Web3
     address: AddressLike
     last_nonce: Nonce
+    net_name: str
 
     def __init__(
         self,
