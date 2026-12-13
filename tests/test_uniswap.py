@@ -14,7 +14,7 @@ from web3.types import Wei
 
 from uniswap import Uniswap
 from uniswap.constants import ETH_ADDRESS, _netid_to_name
-from uniswap.exceptions import InvalidFeeTier
+from uniswap.exceptions import InsufficientBalance, InvalidFeeTier
 from uniswap.fee import FeeTier
 from uniswap.tokens import get_tokens, get_v3_fee
 from uniswap.util import (
@@ -562,6 +562,16 @@ class TestUniswap:
             ("DAI", "USDC", ONE_ETH, None, None, None, does_not_raise),
             # Token -> ETH
             ("USDC", "ETH", ONE_USDC // 2, None, None, None, does_not_raise),
+            # Selling more than the 10k DAI held (test_assets)
+            (
+                "DAI",
+                "ETH",
+                20_000 * ONE_DAI,
+                None,
+                None,
+                None,
+                lambda: pytest.raises(InsufficientBalance),
+            ),
             (
                 "ETH",
                 "DAI",
@@ -648,6 +658,16 @@ class TestUniswap:
             # ("ETH", "UNI", int(0.000001 * ONE_ETH), ZERO_ADDRESS),
             # ("UNI", "ETH", int(0.000001 * ONE_ETH), ZERO_ADDRESS),
             # ("DAI", "UNI", int(0.000001 * ONE_ETH), ZERO_ADDRESS),
+            # Account holds 10k DAI (test_assets); 100 ETH costs far more at any price
+            (
+                "DAI",
+                "ETH",
+                100 * ONE_ETH,
+                None,
+                None,
+                None,
+                lambda: pytest.raises(InsufficientBalance),
+            ),
             (
                 "DAI",
                 "DAI",

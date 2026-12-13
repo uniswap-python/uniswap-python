@@ -174,6 +174,8 @@ class TestTransactionResults:
         client.w3 = SimpleNamespace(eth=SimpleNamespace(chain_id=11155111))
         client.get_price_input = lambda *a, **k: quote
         client._get_tx_params = lambda **k: {}
+        # Funded: the swap's InsufficientBalance pre-check reads this
+        client.get_token_balance = lambda *a, **k: 10**40
         client.router = SimpleNamespace(
             functions=SimpleNamespace(
                 execute=lambda commands, inputs, deadline: inputs[0]
