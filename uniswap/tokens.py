@@ -620,6 +620,14 @@ def get_tokens(netname: str) -> dict[str, ChecksumAddress]:
         return tokens_xlayer
     elif netname == "megaeth":
         return tokens_megaeth
+    elif netname == "tempo":
+        return tokens_tempo
+    elif netname == "arc":
+        return tokens_arc
+    elif netname == "hyperevm":
+        return tokens_hyperevm
+    elif netname == "elysium":
+        return tokens_elysium
     elif netname == "sepolia":
         return tokens_sepolia
     else:
