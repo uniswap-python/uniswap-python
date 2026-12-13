@@ -40,6 +40,7 @@ from .constants import (
 )
 from .exceptions import InvalidToken
 from .token import ERC20Token
+from .tokens import get_tokens
 from .types import (
     AddressLike,
     ModifyLiquidityParams,
@@ -2000,7 +2001,7 @@ class AsyncUniswap4:
         min_tokens_bought: int = int((1 - self.max_slippage) * qtycap)
 
         ether_amount: int = 0
-        if input_token == ETH_ADDRESS:
+        if is_same_address(input_token, get_tokens(self.net_name)["ETH"]):
             ether_amount = qty
 
         # V4_SWAP // Encode swap commands and actions
@@ -2090,7 +2091,7 @@ class AsyncUniswap4:
 
         ether_amount: int = 0
 
-        if input_token == ETH_ADDRESS:
+        if is_same_address(input_token, get_tokens(self.net_name)["ETH"]):
             ether_amount = qty
 
         # V4_SWAP // Encode swap commands and actions
@@ -2198,7 +2199,7 @@ class AsyncUniswap4:
 
         ether_amount: int = 0
 
-        if input_token == ETH_ADDRESS:
+        if is_same_address(input_token, get_tokens(self.net_name)["ETH"]):
             ether_amount = qty
 
         # encoding the swap command and parameters for V2_SWAP_EXACT_IN
@@ -2279,7 +2280,7 @@ class AsyncUniswap4:
 
         ether_amount: int = 0
 
-        if input_token == ETH_ADDRESS:
+        if is_same_address(input_token, get_tokens(self.net_name)["ETH"]):
             ether_amount = qty
 
         checksum_route_legacy: list[AddressLike] = [
@@ -2352,7 +2353,7 @@ class AsyncUniswap4:
         amount_in_max: int = int((1 + self.max_slippage) * qtycap)
 
         ether_amount: int = 0
-        if input_token == ETH_ADDRESS:
+        if is_same_address(input_token, get_tokens(self.net_name)["ETH"]):
             ether_amount = amount_in_max
 
         # V4_SWAP // Encode swap commands and actions
@@ -2457,7 +2458,7 @@ class AsyncUniswap4:
         input_token: str = _addr_to_str(encoded_route[0].intermediate_currency)  # type: ignore[arg-type]
 
         ether_amount: int = 0
-        if input_token == ETH_ADDRESS:
+        if is_same_address(input_token, get_tokens(self.net_name)["ETH"]):
             ether_amount = amount_in_max
 
         # V4_SWAP // Encode swap commands and actions
@@ -2571,7 +2572,7 @@ class AsyncUniswap4:
 
         ether_amount: int = 0
 
-        if input_token == ETH_ADDRESS:
+        if is_same_address(input_token, get_tokens(self.net_name)["ETH"]):
             ether_amount = amount_in_max
 
         # encoding the swap command and parameters for V2_SWAP_EXACT_OUT
@@ -2670,7 +2671,7 @@ class AsyncUniswap4:
 
         ether_amount: int = 0
 
-        if input_token == ETH_ADDRESS:
+        if is_same_address(input_token, get_tokens(self.net_name)["ETH"]):
             ether_amount = amount_in_max
 
         checksum_route_legacy: list[AddressLike] = [

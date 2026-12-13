@@ -15,7 +15,6 @@ from web3.types import Nonce, RPCEndpoint
 
 from uniswap import Uniswap, Uniswap4
 from uniswap.constants import (
-    ETH_ADDRESS,
     ZERO_HOOK,
     _netid_to_name,
     universal_router_commands,
@@ -73,6 +72,7 @@ USDC_DECIMALS = decimals["USDC"]
 ONE_ETH = 10**ETH_DECIMALS
 ONE_USDT = 10**USDT_DECIMALS
 ONE_USDC = 10**USDC_DECIMALS
+ETH_ADDRESS = tokens["ETH"]
 USDC_ADDRESS = tokens["USDC"]
 USDT_ADDRESS = tokens["USDT"]
 WETH_ADDRESS = tokens["WETH"]
