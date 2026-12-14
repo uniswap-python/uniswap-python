@@ -2185,7 +2185,8 @@ class AsyncUniswap4:
         swap_recipient = _addr_to_str(self.address)
 
         # wrapping native token if input is native token
-        if is_same_address(input_token, ETH_ADDRESS):
+        native_in = is_same_address(input_token, ETH_ADDRESS)
+        if native_in:
             _route_legacy[0] = await self.position_manager_get_weth9()
             command_abis.append("uint8")
             commands_codes.append(universal_router_commands["WRAP_ETH"])
@@ -2198,10 +2199,7 @@ class AsyncUniswap4:
             _route_legacy[-1] = await self.position_manager_get_weth9()
             swap_recipient = ROUTER_ADDRESS
 
-        ether_amount: int = 0
-
-        if is_same_address(input_token, get_tokens(self.net_name)["ETH"]):
-            ether_amount = qty
+        ether_amount: int = qty if native_in else 0
 
         # encoding the swap command and parameters for V2_SWAP_EXACT_IN
         command_abis.append("uint8")
@@ -2266,7 +2264,8 @@ class AsyncUniswap4:
         swap_recipient = _addr_to_str(self.address)
 
         # wrapping native token if input is native token
-        if is_same_address(input_token, ETH_ADDRESS):
+        native_in = is_same_address(input_token, ETH_ADDRESS)
+        if native_in:
             _route_legacy[0] = await self.position_manager_get_weth9()
             command_abis.append("uint8")
             commands_codes.append(universal_router_commands["WRAP_ETH"])
@@ -2279,7 +2278,7 @@ class AsyncUniswap4:
             _route_legacy[-1] = await self.position_manager_get_weth9()
             swap_recipient = ROUTER_ADDRESS
 
-        ether_amount: int = 0
+        ether_amount: int = qty if native_in else 0
 
         if is_same_address(input_token, get_tokens(self.net_name)["ETH"]):
             ether_amount = qty
@@ -2592,14 +2591,16 @@ class AsyncUniswap4:
         )
 
         # unwrapping native token if output is native token
-        if is_same_address(output_token, ETH_ADDRESS):
+        native_out = is_same_address(output_token, ETH_ADDRESS)
+        if native_out:
             command_abis.append("uint8")
             commands_codes.append(universal_router_commands["UNWRAP_WETH"])
             params_abis.append(["address", "uint256"])
             params_values.append([_addr_to_str(self.address), qty])
 
         # unwrapping change if input is native token
-        if is_same_address(input_token, ETH_ADDRESS):
+        native_in = is_same_address(input_token, ETH_ADDRESS)
+        if native_in:
             command_abis.append("uint8")
             commands_codes.append(universal_router_commands["UNWRAP_WETH"])
             params_abis.append(["address", "uint256"])
@@ -2694,14 +2695,16 @@ class AsyncUniswap4:
         )
 
         # unwrapping native token if output is native token
-        if is_same_address(output_token, ETH_ADDRESS):
+        native_out = is_same_address(output_token, ETH_ADDRESS)
+        if native_out:
             command_abis.append("uint8")
             commands_codes.append(universal_router_commands["UNWRAP_WETH"])
             params_abis.append(["address", "uint256"])
             params_values.append([_addr_to_str(self.address), qty])
 
         # unwrapping change if input is native token
-        if is_same_address(input_token, ETH_ADDRESS):
+        native_in = is_same_address(input_token, ETH_ADDRESS)
+        if native_in:
             command_abis.append("uint8")
             commands_codes.append(universal_router_commands["UNWRAP_WETH"])
             params_abis.append(["address", "uint256"])
