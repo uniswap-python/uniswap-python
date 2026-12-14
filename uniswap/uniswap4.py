@@ -39,6 +39,7 @@ from .constants import (
 )
 from .exceptions import InvalidToken
 from .token import ERC20Token
+from .tokens import get_tokens
 from .types import (
     AddressLike,
     ModifyLiquidityParams,
@@ -70,6 +71,7 @@ class Uniswap4:
     w3: Web3
     address: AddressLike
     last_nonce: Nonce
+    net_name: str
 
     def __init__(
         self,
@@ -1942,7 +1944,7 @@ class Uniswap4:
         min_tokens_bought: int = int((1 - self.max_slippage) * qtycap)
 
         ether_amount: int = 0
-        if input_token == ETH_ADDRESS:
+        if is_same_address(input_token, get_tokens(self.net_name)["ETH"]):
             ether_amount = qty
 
         # V4_SWAP // Encode swap commands and actions
@@ -2032,7 +2034,7 @@ class Uniswap4:
 
         ether_amount: int = 0
 
-        if input_token == ETH_ADDRESS:
+        if is_same_address(input_token, get_tokens(self.net_name)["ETH"]):
             ether_amount = qty
 
         # V4_SWAP // Encode swap commands and actions
@@ -2125,7 +2127,8 @@ class Uniswap4:
         swap_recipient = _addr_to_str(self.address)
 
         # wrapping native token if input is native token
-        if is_same_address(input_token, ETH_ADDRESS):
+        native_in = is_same_address(input_token, ETH_ADDRESS)
+        if native_in:
             _route_legacy[0] = self.position_manager_get_weth9()
             command_abis.append("uint8")
             commands_codes.append(universal_router_commands["WRAP_ETH"])
@@ -2138,10 +2141,7 @@ class Uniswap4:
             _route_legacy[-1] = self.position_manager_get_weth9()
             swap_recipient = ROUTER_ADDRESS
 
-        ether_amount: int = 0
-
-        if input_token == ETH_ADDRESS:
-            ether_amount = qty
+        ether_amount: int = qty if native_in else 0
 
         # encoding the swap command and parameters for V2_SWAP_EXACT_IN
         command_abis.append("uint8")
@@ -2206,7 +2206,8 @@ class Uniswap4:
         swap_recipient = _addr_to_str(self.address)
 
         # wrapping native token if input is native token
-        if is_same_address(input_token, ETH_ADDRESS):
+        native_in = is_same_address(input_token, ETH_ADDRESS)
+        if native_in:
             _route_legacy[0] = self.position_manager_get_weth9()
             command_abis.append("uint8")
             commands_codes.append(universal_router_commands["WRAP_ETH"])
@@ -2219,10 +2220,7 @@ class Uniswap4:
             _route_legacy[-1] = self.position_manager_get_weth9()
             swap_recipient = ROUTER_ADDRESS
 
-        ether_amount: int = 0
-
-        if input_token == ETH_ADDRESS:
-            ether_amount = qty
+        ether_amount: int = qty if native_in else 0
 
         checksum_route_legacy: list[AddressLike] = [
             self.w3.to_checksum_address(addr) for addr in _route_legacy
@@ -2294,7 +2292,7 @@ class Uniswap4:
         amount_in_max: int = int((1 + self.max_slippage) * qtycap)
 
         ether_amount: int = 0
-        if input_token == ETH_ADDRESS:
+        if is_same_address(input_token, get_tokens(self.net_name)["ETH"]):
             ether_amount = amount_in_max
 
         # V4_SWAP // Encode swap commands and actions
@@ -2399,7 +2397,7 @@ class Uniswap4:
         input_token: str = _addr_to_str(encoded_route[0].intermediate_currency)  # type: ignore[arg-type]
 
         ether_amount: int = 0
-        if input_token == ETH_ADDRESS:
+        if is_same_address(input_token, get_tokens(self.net_name)["ETH"]):
             ether_amount = amount_in_max
 
         # V4_SWAP // Encode swap commands and actions
@@ -2498,7 +2496,8 @@ class Uniswap4:
         swap_recipient = _addr_to_str(self.address)
 
         # wrapping native token if input is native token
-        if is_same_address(input_token, ETH_ADDRESS):
+        native_in = is_same_address(input_token, ETH_ADDRESS)
+        if native_in:
             _route_legacy[0] = self.position_manager_get_weth9()
             command_abis.append("uint8")
             commands_codes.append(universal_router_commands["WRAP_ETH"])
@@ -2511,10 +2510,7 @@ class Uniswap4:
             _route_legacy[-1] = self.position_manager_get_weth9()
             swap_recipient = ROUTER_ADDRESS
 
-        ether_amount: int = 0
-
-        if input_token == ETH_ADDRESS:
-            ether_amount = amount_in_max
+        ether_amount: int = amount_in_max if native_in else 0
 
         # encoding the swap command and parameters for V2_SWAP_EXACT_OUT
         command_abis.append("uint8")
@@ -2532,14 +2528,16 @@ class Uniswap4:
         )
 
         # unwrapping native token if output is native token
-        if is_same_address(output_token, ETH_ADDRESS):
+        native_out = is_same_address(output_token, ETH_ADDRESS)
+        if native_out:
             command_abis.append("uint8")
             commands_codes.append(universal_router_commands["UNWRAP_WETH"])
             params_abis.append(["address", "uint256"])
             params_values.append([_addr_to_str(self.address), qty])
 
         # unwrapping change if input is native token
-        if is_same_address(input_token, ETH_ADDRESS):
+        native_in = is_same_address(input_token, ETH_ADDRESS)
+        if native_in:
             command_abis.append("uint8")
             commands_codes.append(universal_router_commands["UNWRAP_WETH"])
             params_abis.append(["address", "uint256"])
@@ -2597,7 +2595,8 @@ class Uniswap4:
         swap_recipient = _addr_to_str(self.address)
 
         # wrapping native token if input is native token
-        if is_same_address(input_token, ETH_ADDRESS):
+        native_in = is_same_address(input_token, ETH_ADDRESS)
+        if native_in:
             _route_legacy[0] = self.position_manager_get_weth9()
             command_abis.append("uint8")
             commands_codes.append(universal_router_commands["WRAP_ETH"])
@@ -2610,10 +2609,7 @@ class Uniswap4:
             _route_legacy[-1] = self.position_manager_get_weth9()
             swap_recipient = ROUTER_ADDRESS
 
-        ether_amount: int = 0
-
-        if input_token == ETH_ADDRESS:
-            ether_amount = amount_in_max
+        ether_amount: int = amount_in_max if native_in else 0
 
         checksum_route_legacy: list[AddressLike] = [
             self.w3.to_checksum_address(addr) for addr in _route_legacy
@@ -2634,14 +2630,16 @@ class Uniswap4:
         )
 
         # unwrapping native token if output is native token
-        if is_same_address(output_token, ETH_ADDRESS):
+        native_out = is_same_address(output_token, ETH_ADDRESS)
+        if native_out:
             command_abis.append("uint8")
             commands_codes.append(universal_router_commands["UNWRAP_WETH"])
             params_abis.append(["address", "uint256"])
             params_values.append([_addr_to_str(self.address), qty])
 
         # unwrapping change if input is native token
-        if is_same_address(input_token, ETH_ADDRESS):
+        native_in = is_same_address(input_token, ETH_ADDRESS)
+        if native_in:
             command_abis.append("uint8")
             commands_codes.append(universal_router_commands["UNWRAP_WETH"])
             params_abis.append(["address", "uint256"])

@@ -36,6 +36,7 @@ jobs:
       pull-requests: read
       contents: read
     strategy:
+      max-parallel: 8
       fail-fast: false
       matrix:
         uniswap-version: [4]

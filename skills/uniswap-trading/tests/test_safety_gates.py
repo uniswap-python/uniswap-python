@@ -54,7 +54,7 @@ class TestVersionGate:
 
 class TestHumanize:
     class _FailingW3:
-        class eth:  # noqa: N801 — mimics web3 attribute shape
+        class eth:
             @staticmethod
             def contract(*a, **k):
                 raise RuntimeError("no network in tests")
@@ -164,13 +164,16 @@ class TestTransactionResults:
     @pytest.mark.parametrize("quote", [10000, 10**30 + 123])
     def test_v4_encoded_minimum_matches_reported_limit(self, monkeypatch, quote):
         from types import SimpleNamespace
+
         from eth_abi import decode
         from hexbytes import HexBytes
+
         from uniswap import Uniswap4
         from uniswap.constants import v4_actions_abis
 
         client = object.__new__(Uniswap4)
         client.max_slippage = 0.01
+        client.net_name = "sepolia"
         client.w3 = SimpleNamespace(eth=SimpleNamespace(chain_id=11155111))
         client.get_price_input = lambda *a, **k: quote
         client._get_tx_params = lambda **k: {}
@@ -199,6 +202,7 @@ class TestTransactionResults:
     @pytest.mark.parametrize("status", [0, 1])
     def test_approval_receipt_status(self, monkeypatch, version, status):
         from types import SimpleNamespace
+
         from hexbytes import HexBytes
 
         tx_hash = HexBytes("0x" + "22" * 32)
@@ -230,6 +234,7 @@ class TestTransactionResults:
 
     def test_v4_approval_hash_is_submission_not_success(self, monkeypatch):
         from types import SimpleNamespace
+
         from hexbytes import HexBytes
 
         client = SimpleNamespace(

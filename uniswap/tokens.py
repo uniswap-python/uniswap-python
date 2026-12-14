@@ -24,6 +24,18 @@ tokens_rinkeby: dict[str, ChecksumAddress] = {
     }.items()
 }
 
+tokens_sepolia: dict[str, ChecksumAddress] = {
+    k: Web3.to_checksum_address(v)
+    for k, v in {
+        "ETH": "0x0000000000000000000000000000000000000000",
+        "WETH": "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14",
+        "DAI": "0xFF34B3d4Aee8ddCd6F9AFFFB6Fe49bD371b8a357",
+        "USDC": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+        "USDT": "0xaA8E23Fb1079EA71e0a56F48a2aA51851D8433D0",
+        "UNI": "0x1f9840a85d5af5bf1d1762f925bdaddc4201f984",
+    }.items()
+}
+
 tokens_arbitrum: dict[str, ChecksumAddress] = {
     k: Web3.to_checksum_address(v)
     for k, v in {
@@ -216,6 +228,33 @@ tokens_xlayer: dict[str, ChecksumAddress] = {
     }.items()
 }
 
+tokens_tempo: dict[str, ChecksumAddress] = {
+    k: Web3.to_checksum_address(v)
+    for k, v in {
+        "ETH": "0x0000000000000000000000000000000000000000",
+    }.items()
+}
+
+tokens_arc: dict[str, ChecksumAddress] = {
+    k: Web3.to_checksum_address(v)
+    for k, v in {
+        "ETH": "0x0000000000000000000000000000000000000000",
+    }.items()
+}
+
+tokens_hyperevm: dict[str, ChecksumAddress] = {
+    k: Web3.to_checksum_address(v)
+    for k, v in {
+        "ETH": "0x0000000000000000000000000000000000000000",
+    }.items()
+}
+
+tokens_elysium: dict[str, ChecksumAddress] = {
+    k: Web3.to_checksum_address(v)
+    for k, v in {
+        "ETH": "0x0000000000000000000000000000000000000000",
+    }.items()
+}
 
 # tokens decimals
 decimals_mainnet: dict[str, int] = {
@@ -581,6 +620,16 @@ def get_tokens(netname: str) -> dict[str, ChecksumAddress]:
         return tokens_xlayer
     elif netname == "megaeth":
         return tokens_megaeth
+    elif netname == "tempo":
+        return tokens_tempo
+    elif netname == "arc":
+        return tokens_arc
+    elif netname == "hyperevm":
+        return tokens_hyperevm
+    elif netname == "elysium":
+        return tokens_elysium
+    elif netname == "sepolia":
+        return tokens_sepolia
     else:
         raise ValueError(f"Unknown net '{netname}'")
 

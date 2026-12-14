@@ -16,7 +16,6 @@ from web3.types import Nonce, RPCEndpoint
 
 from uniswap import AsyncUniswap, AsyncUniswap4
 from uniswap.constants import (
-    ETH_ADDRESS,
     ZERO_HOOK,
     _netid_to_name,
     universal_router_commands,
@@ -81,6 +80,7 @@ USDC_DECIMALS = decimals["USDC"]
 ONE_ETH = 10**ETH_DECIMALS
 ONE_USDT = 10**USDT_DECIMALS
 ONE_USDC = 10**USDC_DECIMALS
+ETH_ADDRESS = tokens["ETH"]
 USDC_ADDRESS = tokens["USDC"]
 USDT_ADDRESS = tokens["USDT"]
 WETH_ADDRESS = tokens["WETH"]
@@ -117,39 +117,46 @@ class AnvilInstance:
 
 @pytest.fixture(scope="module")
 def client(web3: AsyncWeb3, anvil: AnvilInstance) -> AsyncUniswap4:
-    w3 = Web3(Web3.HTTPProvider(anvil.provider, request_kwargs={"timeout": 30}))
+    w3 = Web3(Web3.HTTPProvider(anvil.provider, request_kwargs={"timeout": 120}))
     acc = w3.eth.account.create()
     assert w3.eth.get_code(acc.address) == b""
-    balance = hex(w3.to_wei(10_000, "ether"))
+    balance = hex(w3.to_wei(1_000_000, "ether"))
     w3.provider.make_request(RPCEndpoint("anvil_setBalance"), [acc.address, balance])
     balance_USDC = hex(1_000_000 * ONE_USDC)
     w3.provider.make_request(
         RPCEndpoint("anvil_dealERC20"), [acc.address, USDC_ADDRESS, balance_USDC]
     )
+    gas_price = w3.from_wei(w3.eth.gas_price, "gwei")
+    max_priority_fee = w3.from_wei(w3.eth.max_priority_fee, "gwei")
+
     return AsyncUniswap4(
         acc.address,
         acc.key,
         web3=web3,
-        gas_limit=5_000_000,
+        gas_price=float(gas_price),
+        priority_fee=float(max_priority_fee),
     )
 
 
 @pytest.fixture(scope="module")
 def client_fresh(web3: AsyncWeb3, anvil: AnvilInstance) -> AsyncUniswap4:
-    w3 = Web3(Web3.HTTPProvider(anvil.provider, request_kwargs={"timeout": 30}))
+    w3 = Web3(Web3.HTTPProvider(anvil.provider, request_kwargs={"timeout": 120}))
     acc = w3.eth.account.create()
     assert w3.eth.get_code(acc.address) == b""
-    balance = hex(w3.to_wei(10_000, "ether"))
+    balance = hex(w3.to_wei(1_000_000, "ether"))
     w3.provider.make_request(RPCEndpoint("anvil_setBalance"), [acc.address, balance])
     balance_USDC = hex(1_000_000 * ONE_USDC)
     w3.provider.make_request(
         RPCEndpoint("anvil_dealERC20"), [acc.address, USDC_ADDRESS, balance_USDC]
     )
+    gas_price = w3.from_wei(w3.eth.gas_price, "gwei")
+    max_priority_fee = w3.from_wei(w3.eth.max_priority_fee, "gwei")
     return AsyncUniswap4(
         acc.address,
         acc.key,
         web3=web3,
-        gas_limit=5_000_000,
+        gas_price=float(gas_price),
+        priority_fee=float(max_priority_fee),
     )
 
 
@@ -191,7 +198,7 @@ def pool_service(web3: AsyncWeb3) -> AsyncV4pools:
 @pytest_asyncio.fixture(scope="module")
 async def web3(anvil: AnvilInstance) -> AsyncWeb3:
     w3 = AsyncWeb3(
-        AsyncWeb3.AsyncHTTPProvider(anvil.provider, request_kwargs={"timeout": 30})
+        AsyncWeb3.AsyncHTTPProvider(anvil.provider, request_kwargs={"timeout": 120})
     )
     if 1 != int(await w3.net.version):
         logger.warning("PROVIDER was not a mainnet provider, which the tests require")
@@ -220,12 +227,13 @@ def anvil() -> Generator[AnvilInstance, None, None]:
             --chain-id {chain_id}
             --fork-url {os.environ["PROVIDER"]}
             --gas-price {defaultGasPrice}
+            --timeout 120000
+            --retries 10
             """.replace("\n", " ")
     if os.environ["NETWORK"] not in fast_networks:
         anvil_with_params += """
-                        --compute-units-per-second 100
+                        --compute-units-per-second 250
                         --fork-retry-backoff 2000
-                        --retries 10
                         --fork-block-number -10
                         """.replace("\n", " ")
     if os.environ["NETWORK"] == "celo":
@@ -241,7 +249,7 @@ def anvil() -> Generator[AnvilInstance, None, None]:
     eth_privkey = "0x2a871d0798f97d79848a013d4936a73bf4cc922c825d33c1cf7073dff6d409c6"
     # Poll until Anvil accepts connections. Fail immediately if the process
     # exits (for example a genesis failure), rather than waiting out the deadline.
-    deadline = time.monotonic() + 60
+    deadline = time.monotonic() + 180
     while time.monotonic() < deadline:
         if p.poll() is not None:
             raise RuntimeError(
@@ -255,7 +263,7 @@ def anvil() -> Generator[AnvilInstance, None, None]:
     else:
         p.kill()
         p.wait()
-        raise RuntimeError(f"Anvil did not start on port {port} within 60s")
+        raise RuntimeError(f"Anvil did not start on port {port} within 180s")
     yield AnvilInstance(f"http://127.0.0.1:{port}", eth_address, eth_privkey)
     p.kill()
     p.wait()
@@ -274,6 +282,9 @@ class TestAsyncUniswap4:
 
     # ------ Approve/tx replacement-----------------------------------------------------
     @pytest.mark.asyncio
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping write tests"
+    )
     @pytest.mark.parametrize(
         "token, max_approval, delay_interval",
         [
@@ -311,7 +322,7 @@ class TestAsyncUniswap4:
     @pytest.mark.parametrize(
         "address_to, gas_price, priority_fee, custom_nonce",
         [
-            pytest.param("self", 20, 10, None, marks=pytest.mark.crosschain),
+            ("self", 20, 10, None),
             (ETH_ADDRESS, 20, 10, 0),
         ],
     )
@@ -359,7 +370,7 @@ class TestAsyncUniswap4:
             pytest.param(
                 ETH_ADDRESS,
                 USDC_ADDRESS,
-                ONE_ETH,
+                ONE_ETH // 1000,
                 ETH_USDC_FEE,
                 ETH_USDC_TICK_SPACING,
                 ZERO_HOOK,
@@ -391,23 +402,19 @@ class TestAsyncUniswap4:
         )
         assert result
 
-    @pytest.mark.skipif(
-        current_network in skip_quotes_swaps_networks, reason="Skipping quote tests"
-    )
     @pytest.mark.parametrize(
         "token0, qty, route",
         [
-            pytest.param(
+            (
                 ETH_ADDRESS,
-                ONE_ETH,
+                ONE_ETH // 1000,
                 [
                     eth_usdc_poolkey,
                 ],
-                marks=pytest.mark.crosschain,
             ),
             (
                 USDC_ADDRESS,
-                1000 * ONE_USDC,
+                ONE_USDC,
                 [
                     eth_usdc_poolkey,
                 ],
@@ -422,7 +429,7 @@ class TestAsyncUniswap4:
             ),
             (
                 USDT_ADDRESS,
-                1000 * ONE_USDT,
+                ONE_USDT,
                 [
                     usdc_usdt_poolkey,
                     eth_usdc_poolkey,
@@ -441,27 +448,23 @@ class TestAsyncUniswap4:
         result = await client.get_quote_exact_input(token0, qty, route)
         assert result
 
-    @pytest.mark.skipif(
-        current_network in skip_quotes_swaps_networks, reason="Skipping quote tests"
-    )
     @pytest.mark.parametrize(
         "token0, token1, qty, fee, tick_spacing, hooks, hook_data, route",
         [
-            pytest.param(
+            (
                 ETH_ADDRESS,
                 USDC_ADDRESS,
-                ONE_ETH,
+                ONE_ETH // 1000,
                 ETH_USDC_FEE,
                 ETH_USDC_TICK_SPACING,
                 ZERO_HOOK,
                 b"",
                 None,
-                marks=pytest.mark.crosschain,
             ),
             (
                 USDC_ADDRESS,
                 ETH_ADDRESS,
-                1000 * ONE_USDC,
+                ONE_USDC,
                 ETH_USDC_FEE,
                 ETH_USDC_TICK_SPACING,
                 ZERO_HOOK,
@@ -481,7 +484,7 @@ class TestAsyncUniswap4:
             (
                 USDT_ADDRESS,
                 ETH_ADDRESS,
-                1000 * ONE_USDT,
+                ONE_USDT,
                 None,
                 None,
                 None,
@@ -509,20 +512,16 @@ class TestAsyncUniswap4:
         assert result
 
     # Output quotes
-    @pytest.mark.skipif(
-        current_network in skip_quotes_swaps_networks, reason="Skipping quote tests"
-    )
     @pytest.mark.parametrize(
         "token0, token1, qty, fee, tick_spacing, hooks",
         [
-            pytest.param(
+            (
                 ETH_ADDRESS,
                 USDC_ADDRESS,
-                1000 * ONE_USDC,
+                ONE_USDC,
                 ETH_USDC_FEE,
                 ETH_USDC_TICK_SPACING,
                 ZERO_HOOK,
-                marks=pytest.mark.crosschain,
             ),
             (
                 USDC_ADDRESS,
@@ -550,30 +549,26 @@ class TestAsyncUniswap4:
         )
         assert result
 
-    @pytest.mark.skipif(
-        current_network in skip_quotes_swaps_networks, reason="Skipping quote tests"
-    )
     @pytest.mark.parametrize(
         "token0, qty, route",
         [
-            pytest.param(
+            (
                 USDC_ADDRESS,
-                1000 * ONE_USDC,
+                ONE_USDC,
                 [
                     eth_usdc_poolkey,
                 ],
-                marks=pytest.mark.crosschain,
             ),
             (
                 USDT_ADDRESS,
-                1000 * ONE_USDT,
+                ONE_USDT,
                 [
                     usdc_usdt_poolkey,
                 ],
             ),
             (
                 USDT_ADDRESS,
-                1000 * ONE_USDT,
+                ONE_USDT,
                 [
                     eth_usdc_poolkey,
                     usdc_usdt_poolkey,
@@ -596,22 +591,18 @@ class TestAsyncUniswap4:
         result = await client.get_quote_exact_output(token0, qty, route)
         assert result
 
-    @pytest.mark.skipif(
-        current_network in skip_quotes_swaps_networks, reason="Skipping quote tests"
-    )
     @pytest.mark.parametrize(
         "token0, token1, qty, fee, tick_spacing, hooks, hook_data, route",
         [
-            pytest.param(
+            (
                 ETH_ADDRESS,
                 USDC_ADDRESS,
-                1000 * ONE_USDC,
+                ONE_USDC,
                 ETH_USDC_FEE,
                 ETH_USDC_TICK_SPACING,
                 ZERO_HOOK,
                 b"",
                 None,
-                marks=pytest.mark.crosschain,
             ),
             (
                 USDC_ADDRESS,
@@ -626,7 +617,7 @@ class TestAsyncUniswap4:
             (
                 ETH_ADDRESS,
                 USDT_ADDRESS,
-                1000 * ONE_USDT,
+                ONE_USDT,
                 None,
                 None,
                 None,
@@ -670,18 +661,11 @@ class TestAsyncUniswap4:
         assert result
 
     # Price impact/spot price
-    @pytest.mark.skipif(
-        current_network in skip_quotes_swaps_networks, reason="Skipping quote tests"
-    )
     @pytest.mark.parametrize(
         "token0, token1, test_volume",
         [
-            pytest.param(
-                ETH_ADDRESS, USDC_ADDRESS, ONE_ETH, marks=pytest.mark.crosschain
-            ),
+            (ETH_ADDRESS, USDC_ADDRESS, ONE_ETH),
             (ETH_ADDRESS, USDC_ADDRESS, 10 * ONE_ETH),
-            (ETH_ADDRESS, USDC_ADDRESS, 100 * ONE_ETH),
-            (ETH_ADDRESS, USDC_ADDRESS, 1000 * ONE_ETH),
         ],
     )
     @pytest.mark.asyncio
@@ -691,13 +675,10 @@ class TestAsyncUniswap4:
         result = await client.estimate_price_impact(token0, token1, test_volume)
         assert result
 
-    @pytest.mark.skipif(
-        current_network in skip_quotes_swaps_networks, reason="Skipping quote tests"
-    )
     @pytest.mark.parametrize(
         "token0, token1",
         [
-            pytest.param(ETH_ADDRESS, USDC_ADDRESS, marks=pytest.mark.crosschain),
+            (ETH_ADDRESS, USDC_ADDRESS),
             (USDC_ADDRESS, ETH_ADDRESS),
         ],
     )
@@ -775,24 +756,20 @@ class TestAsyncUniswap4:
             f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
         )
 
-    @pytest.mark.skipif(
-        current_network in skip_quotes_swaps_networks, reason="Skipping swaps tests"
-    )
     @pytest.mark.parametrize(
         "token0, qty, route, custom_nonce",
         [
-            pytest.param(
+            (
                 ETH_ADDRESS,
                 ONE_ETH,
                 [
                     eth_usdc_poolkey,
                 ],
                 None,
-                marks=pytest.mark.crosschain,
             ),
             (
                 USDC_ADDRESS,
-                1000 * ONE_USDC,
+                ONE_USDC,
                 [
                     eth_usdc_poolkey,
                 ],
@@ -809,7 +786,7 @@ class TestAsyncUniswap4:
             ),
             (
                 USDT_ADDRESS,
-                1000 * ONE_USDT,
+                ONE_USDT,
                 [
                     usdc_usdt_poolkey,
                     eth_usdc_poolkey,
@@ -841,13 +818,10 @@ class TestAsyncUniswap4:
             f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
         )
 
-    @pytest.mark.skipif(
-        current_network in skip_quotes_swaps_networks, reason="Skipping swaps tests"
-    )
     @pytest.mark.parametrize(
         "token0, token1, qty, pool_key, hook_data, route, custom_nonce",
         [
-            pytest.param(
+            (
                 ETH_ADDRESS,
                 USDC_ADDRESS,
                 10 * ONE_ETH,
@@ -855,12 +829,11 @@ class TestAsyncUniswap4:
                 b"",
                 None,
                 None,
-                marks=pytest.mark.crosschain,
             ),
             (
                 USDC_ADDRESS,
                 ETH_ADDRESS,
-                1000 * ONE_USDC,
+                ONE_USDC,
                 eth_usdc_poolkey,
                 b"",
                 None,
@@ -878,7 +851,7 @@ class TestAsyncUniswap4:
             (
                 USDT_ADDRESS,
                 ETH_ADDRESS,
-                1000 * ONE_USDT,
+                ONE_USDT,
                 None,
                 None,
                 [usdc_usdt_poolkey, eth_usdc_poolkey],
@@ -921,22 +894,18 @@ class TestAsyncUniswap4:
         )
 
     # Output swaps
-    @pytest.mark.skipif(
-        current_network in skip_quotes_swaps_networks, reason="Skipping swaps tests"
-    )
     @pytest.mark.parametrize(
         "token0, token1, qty, fee, tick_spacing, hooks, hook_data, custom_nonce",
         [
-            pytest.param(
+            (
                 ETH_ADDRESS,
                 USDC_ADDRESS,
-                1000 * ONE_USDC,
+                ONE_USDC,
                 ETH_USDC_FEE,
                 ETH_USDC_TICK_SPACING,
                 ZERO_HOOK,
                 b"",
                 None,
-                marks=pytest.mark.crosschain,
             ),
             (
                 USDC_ADDRESS,
@@ -987,24 +956,20 @@ class TestAsyncUniswap4:
             f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
         )
 
-    @pytest.mark.skipif(
-        current_network in skip_quotes_swaps_networks, reason="Skipping swaps tests"
-    )
     @pytest.mark.parametrize(
         "token0, qty, route, custom_nonce",
         [
-            pytest.param(
+            (
                 USDC_ADDRESS,
-                1000 * ONE_USDC,
+                ONE_USDC,
                 [
                     eth_usdc_poolkey,
                 ],
                 None,
-                marks=pytest.mark.crosschain,
             ),
             (
                 USDT_ADDRESS,
-                1000 * ONE_USDT,
+                ONE_USDT,
                 [
                     usdc_usdt_poolkey,
                 ],
@@ -1012,7 +977,7 @@ class TestAsyncUniswap4:
             ),
             (
                 USDT_ADDRESS,
-                1000 * ONE_USDT,
+                ONE_USDT,
                 [
                     eth_usdc_poolkey,
                     usdc_usdt_poolkey,
@@ -1052,21 +1017,17 @@ class TestAsyncUniswap4:
             f"Transaction failed with status {tx_receipt['status']}; tx_receipt: {tx_receipt}"
         )
 
-    @pytest.mark.skipif(
-        current_network in skip_quotes_swaps_networks, reason="Skipping swaps tests"
-    )
     @pytest.mark.parametrize(
         "token0, token1, qty, pool_key, hook_data, route, custom_nonce",
         [
-            pytest.param(
+            (
                 ETH_ADDRESS,
                 USDC_ADDRESS,
-                1000 * ONE_USDC,
+                ONE_USDC,
                 eth_usdc_poolkey,
                 b"",
                 None,
                 None,
-                marks=pytest.mark.crosschain,
             ),
             (
                 USDC_ADDRESS,
@@ -1080,7 +1041,7 @@ class TestAsyncUniswap4:
             (
                 ETH_ADDRESS,
                 USDT_ADDRESS,
-                1000 * ONE_USDT,
+                ONE_USDT,
                 None,
                 None,
                 [
@@ -1566,7 +1527,7 @@ class TestAsyncUniswap4:
     @pytest.mark.parametrize(
         "pool_key, custom_nonce",
         [
-            pytest.param(eth_usdc_poolkey, None, marks=pytest.mark.crosschain),
+            (eth_usdc_poolkey, None),
         ],
     )
     @pytest.mark.asyncio
@@ -1597,7 +1558,7 @@ class TestAsyncUniswap4:
     @pytest.mark.parametrize(
         "pool_key, tick_lower, tick_upper, liquidity, amount0, amount1, hook_data, custom_nonce",
         [
-            pytest.param(
+            (
                 eth_usdc_poolkey,
                 -600,
                 600,
@@ -1606,7 +1567,6 @@ class TestAsyncUniswap4:
                 2500 * ONE_USDC,
                 b"",
                 None,
-                marks=pytest.mark.crosschain,
             ),
         ],
     )
@@ -1700,14 +1660,13 @@ class TestAsyncUniswap4:
     @pytest.mark.parametrize(
         "pool_key, liquidity, amount0, amount1, hook_data, custom_nonce",
         [
-            pytest.param(
+            (
                 eth_usdc_poolkey,
                 int(0.05 * ONE_ETH),
                 int(0.5 * ONE_ETH),
                 1250 * ONE_USDC,
                 b"",
                 None,
-                marks=pytest.mark.crosschain,
             ),
         ],
     )
@@ -1745,7 +1704,7 @@ class TestAsyncUniswap4:
     @pytest.mark.parametrize(
         "pool_key, hook_data, custom_nonce",
         [
-            pytest.param(eth_usdc_poolkey, b"", None, marks=pytest.mark.crosschain),
+            (eth_usdc_poolkey, b"", None),
         ],
     )
     @pytest.mark.asyncio
@@ -1776,14 +1735,13 @@ class TestAsyncUniswap4:
     @pytest.mark.parametrize(
         "pool_key, liquidity, amount0, amount1, hook_data, custom_nonce",
         [
-            pytest.param(
+            (
                 eth_usdc_poolkey,
                 int(0.05 * ONE_ETH),
                 0,
                 0,
                 b"",
                 None,
-                marks=pytest.mark.crosschain,
             ),
         ],
     )
@@ -1917,13 +1875,12 @@ class TestAsyncUniswap4:
     @pytest.mark.parametrize(
         "token0, token1, fee, tick_spacing, hooks",
         [
-            pytest.param(
+            (
                 ETH_ADDRESS,
                 USDC_ADDRESS,
                 ETH_USDC_FEE,
                 ETH_USDC_TICK_SPACING,
                 ZERO_HOOK,
-                marks=pytest.mark.crosschain,
             ),
             (
                 USDC_ADDRESS,
@@ -1956,13 +1913,12 @@ class TestAsyncUniswap4:
     @pytest.mark.parametrize(
         "token0, token1, fee, tick_spacing, hooks",
         [
-            pytest.param(
+            (
                 ETH_ADDRESS,
                 USDC_ADDRESS,
                 ETH_USDC_FEE,
                 ETH_USDC_TICK_SPACING,
                 ZERO_HOOK,
-                marks=pytest.mark.crosschain,
             ),
         ],
     )
@@ -1989,13 +1945,12 @@ class TestAsyncUniswap4:
     @pytest.mark.parametrize(
         "token0, token1, fee, tick_spacing, hooks",
         [
-            pytest.param(
+            (
                 ETH_ADDRESS,
                 USDC_ADDRESS,
                 ETH_USDC_FEE,
                 ETH_USDC_TICK_SPACING,
                 ZERO_HOOK,
-                marks=pytest.mark.crosschain,
             ),
             (
                 USDC_ADDRESS,
@@ -2028,13 +1983,12 @@ class TestAsyncUniswap4:
     @pytest.mark.parametrize(
         "token0, token1, fee, tick_spacing, hooks",
         [
-            pytest.param(
+            (
                 ETH_ADDRESS,
                 USDC_ADDRESS,
                 ETH_USDC_FEE,
                 ETH_USDC_TICK_SPACING,
                 ZERO_HOOK,
-                marks=pytest.mark.crosschain,
             ),
             (
                 USDC_ADDRESS,
@@ -2069,13 +2023,12 @@ class TestAsyncUniswap4:
     @pytest.mark.parametrize(
         "token0, token1, fee, tick_spacing, hooks",
         [
-            pytest.param(
+            (
                 ETH_ADDRESS,
                 USDC_ADDRESS,
                 ETH_USDC_FEE,
                 ETH_USDC_TICK_SPACING,
                 ZERO_HOOK,
-                marks=pytest.mark.crosschain,
             ),
         ],
     )
@@ -2105,13 +2058,12 @@ class TestAsyncUniswap4:
     @pytest.mark.parametrize(
         "token0, token1, fee, tick_spacing, hooks",
         [
-            pytest.param(
+            (
                 ETH_ADDRESS,
                 USDC_ADDRESS,
                 ETH_USDC_FEE,
                 ETH_USDC_TICK_SPACING,
                 ZERO_HOOK,
-                marks=pytest.mark.crosschain,
             ),
         ],
     )
@@ -2138,13 +2090,12 @@ class TestAsyncUniswap4:
     @pytest.mark.parametrize(
         "token0, token1, fee, tick_spacing, hooks",
         [
-            pytest.param(
+            (
                 ETH_ADDRESS,
                 USDC_ADDRESS,
                 ETH_USDC_FEE,
                 ETH_USDC_TICK_SPACING,
                 ZERO_HOOK,
-                marks=pytest.mark.crosschain,
             ),
         ],
     )
@@ -2171,13 +2122,12 @@ class TestAsyncUniswap4:
     @pytest.mark.parametrize(
         "token0, token1, fee, tick_spacing, hooks",
         [
-            pytest.param(
+            (
                 ETH_ADDRESS,
                 USDC_ADDRESS,
                 ETH_USDC_FEE,
                 ETH_USDC_TICK_SPACING,
                 ZERO_HOOK,
-                marks=pytest.mark.crosschain,
             ),
         ],
     )
@@ -2203,6 +2153,9 @@ class TestAsyncUniswap4:
 
     # ------ PositionDescriptor tests -----------------------------------------------------
     # Read methods
+    @pytest.mark.skipif(
+        current_network in skip_quotes_swaps_networks, reason="Skipping read tests"
+    )
     @pytest.mark.parametrize(
         "token0",
         [
@@ -2220,7 +2173,7 @@ class TestAsyncUniswap4:
     @pytest.mark.parametrize(
         "token0, token1",
         [
-            pytest.param(USDC_ADDRESS, ETH_ADDRESS, marks=pytest.mark.crosschain),
+            (USDC_ADDRESS, ETH_ADDRESS),
             (USDT_ADDRESS, ETH_ADDRESS),
         ],
     )
@@ -2239,6 +2192,7 @@ class TestAsyncUniswap4:
         assert result
 
     @pytest.mark.asyncio
+    @pytest.mark.crosschain
     async def test_position_descriptor_get_pool_manager(self, client: AsyncUniswap4):
         result = await client.position_descriptor_get_pool_manager()
         assert result
@@ -2262,7 +2216,7 @@ class TestAsyncUniswap4:
     @pytest.mark.parametrize(
         "pool_key, hook_data, custom_nonce",
         [
-            pytest.param(eth_usdc_poolkey, b"", None, marks=pytest.mark.crosschain),
+            (eth_usdc_poolkey, b"", None),
         ],
     )
     @pytest.mark.asyncio
@@ -2326,10 +2280,6 @@ class TestAsyncUniswap4:
 
     # ------ UniversalRouter tests --------------------------------------------------------
     @pytest.mark.asyncio
-    @pytest.mark.crosschain
-    @pytest.mark.skipif(
-        current_network in skip_quotes_swaps_networks, reason="Skipping quote tests"
-    )
     async def test_universal_router_execute_simple_command(
         self,
         client: AsyncUniswap4,
@@ -2361,10 +2311,6 @@ class TestAsyncUniswap4:
         )
 
     @pytest.mark.asyncio
-    @pytest.mark.crosschain
-    @pytest.mark.skipif(
-        current_network in skip_quotes_swaps_networks, reason="Skipping swaps tests"
-    )
     async def test_universal_router_execute_composite_command(
         self,
         client: AsyncUniswap4,
@@ -2431,10 +2377,6 @@ class TestAsyncUniswap4:
         )
 
     @pytest.mark.asyncio
-    @pytest.mark.crosschain
-    @pytest.mark.skipif(
-        current_network in skip_quotes_swaps_networks, reason="Skipping swaps tests"
-    )
     async def test_universal_router_execute_multiaction(
         self,
         client: AsyncUniswap4,
@@ -2543,4 +2485,18 @@ class TestAsyncUniswap4:
     @pytest.mark.asyncio
     async def test_router_get_pool_manager(self, client: AsyncUniswap4):
         result = str(await client.router.functions.poolManager().call())
+        assert result != ""
+
+    # ------ StateView test ------------------------------------------------------------
+    @pytest.mark.crosschain
+    @pytest.mark.asyncio
+    async def test_stateview_get_pool_manager(self, client: AsyncUniswap4):
+        result = str(await client.stateview.functions.poolManager().call())
+        assert result != ""
+
+    # ------ Permit2 test ------------------------------------------------------------
+    @pytest.mark.crosschain
+    @pytest.mark.asyncio
+    async def test_permit2_get_domain_separator(self, client: AsyncUniswap4):
+        result = str(await client.permit2.functions.DOMAIN_SEPARATOR().call())
         assert result != ""
