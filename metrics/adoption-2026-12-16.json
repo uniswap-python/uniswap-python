@@ -1,29 +1,19 @@
 {
-  "snapshot_at": "2026-12-16T02:07:26.445960+00:00",
+  "snapshot_at": "2026-12-16T16:57:34.941066+00:00",
   "repo": "uniswap-python/uniswap-python",
   "package": "uniswap-python",
   "github": {
     "stars": 1015,
-    "forks": 373,
+    "forks": 374,
     "watchers": 21,
     "open_issues": 68
   },
   "github_traffic": {
-    "clones_14d": 2779,
-    "unique_cloners_14d": 620,
-    "views_14d": 1489,
-    "unique_visitors_14d": 468,
+    "clones_14d": 2871,
+    "unique_cloners_14d": 686,
+    "views_14d": 1470,
+    "unique_visitors_14d": 465,
     "clones_daily": [
-      {
-        "date": "2026-11-30",
-        "count": 126,
-        "uniques": 37
-      },
-      {
-        "date": "2026-12-01",
-        "count": 48,
-        "uniques": 20
-      },
       {
         "date": "2026-12-02",
         "count": 63,
@@ -83,19 +73,19 @@
         "date": "2026-12-13",
         "count": 239,
         "uniques": 58
+      },
+      {
+        "date": "2026-12-14",
+        "count": 132,
+        "uniques": 52
+      },
+      {
+        "date": "2026-12-15",
+        "count": 134,
+        "uniques": 84
       }
     ],
     "views_daily": [
-      {
-        "date": "2026-11-30",
-        "count": 98,
-        "uniques": 41
-      },
-      {
-        "date": "2026-12-01",
-        "count": 63,
-        "uniques": 31
-      },
       {
         "date": "2026-12-02",
         "count": 46,
@@ -155,6 +145,16 @@
         "date": "2026-12-13",
         "count": 214,
         "uniques": 59
+      },
+      {
+        "date": "2026-12-14",
+        "count": 119,
+        "uniques": 33
+      },
+      {
+        "date": "2026-12-15",
+        "count": 23,
+        "uniques": 23
       }
     ]
   },
