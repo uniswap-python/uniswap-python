@@ -377,7 +377,12 @@ def cmd_balance(cfg: Config, args: argparse.Namespace) -> dict[str, Any]:
         balance = int(client.w3.eth.get_balance(address))
     elif args.version == 4:
         # balanceOf() only: Uniswap4.get_token_balance() also requires decimals().
-        balance = int(client.erc20_contract(token).functions.balanceOf(address).call())
+        # erc20_contract() hands the address to web3 unchanged, which rejects
+        # lowercase input; v3 normalised both addresses, so do the same here.
+        contract = client.erc20_contract(client.w3.to_checksum_address(token))
+        balance = int(
+            contract.functions.balanceOf(client.w3.to_checksum_address(address)).call()
+        )
     else:
         balance = int(client.get_token_balance(token))
     result = {"chain_id": chain_id, "token": token, "balance": balance}

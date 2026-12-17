@@ -300,7 +300,18 @@ def test_human_amount_preserves_base_units(monkeypatch, amount, decimals, expect
 def test_v4_demo_balance_uses_v4_and_raw_base_units(monkeypatch):
     from types import SimpleNamespace
 
+    from web3 import Web3
+
     versions = []
+    seen = []
+    # The CLI takes the token and wallet exactly as typed; web3 rejects
+    # lowercase addresses, which erc20_contract()/balanceOf() pass through.
+    token = "0x" + "ab" * 20
+    wallet = "0x" + "11" * 20
+
+    def require_checksum(addr):
+        assert Web3.is_checksum_address(addr), f"web3 rejects {addr}"
+        return addr
 
     def connect(cfg, version):
         versions.append(version)
@@ -308,21 +319,31 @@ def test_v4_demo_balance_uses_v4_and_raw_base_units(monkeypatch):
         def get_token_balance(*a, **k):
             raise AssertionError("must not call decimals() for raw v4 balances")
 
-        call = SimpleNamespace(call=lambda: 39891349)
-        contract = SimpleNamespace(
-            functions=SimpleNamespace(balanceOf=lambda addr: call)
-        )
+        def balance_of(addr):
+            seen.append(require_checksum(addr))
+            return SimpleNamespace(call=lambda: 39891349)
+
+        contract = SimpleNamespace(functions=SimpleNamespace(balanceOf=balance_of))
+
+        def erc20_contract(addr):
+            seen.append(require_checksum(addr))
+            return contract
+
         return SimpleNamespace(
-            w3=SimpleNamespace(eth=SimpleNamespace(chain_id=11155111)),
+            w3=SimpleNamespace(
+                eth=SimpleNamespace(chain_id=11155111),
+                to_checksum_address=Web3.to_checksum_address,
+            ),
             get_token_balance=get_token_balance,
-            erc20_contract=lambda token: contract,
+            erc20_contract=erc20_contract,
         )
 
     monkeypatch.setattr(agent, "_connect", connect)
     monkeypatch.setattr(agent, "_token_decimals", lambda *a: 6)
-    cfg = agent.Config("http://unused", "0x" + "11" * 20, None, False, 0.05)
-    args = agent.build_parser().parse_args(["--version", "4", "balance", "USDC"])
+    cfg = agent.Config("http://unused", wallet, None, False, 0.05)
+    args = agent.build_parser().parse_args(["--version", "4", "balance", token])
     result = agent.cmd_balance(cfg, args)
     assert versions == [4]
+    assert seen == [Web3.to_checksum_address(token), Web3.to_checksum_address(wallet)]
     assert result["balance"] == 39891349
     assert result["balance_human"] == "39.891349"
