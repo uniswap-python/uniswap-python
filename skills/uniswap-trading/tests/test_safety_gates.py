@@ -295,3 +295,30 @@ def test_human_amount_preserves_base_units(monkeypatch, amount, decimals, expect
     out = {"amount": amount}
     agent._humanize(out, None, {"amount": agent.ETH})
     assert out["amount_human"] == expected
+
+
+def test_v4_demo_balance_uses_v4_and_raw_base_units(monkeypatch):
+    from types import SimpleNamespace
+
+    versions = []
+
+    def connect(cfg, version):
+        versions.append(version)
+
+        def balance(token, *, return_raw=False):
+            assert return_raw, "v4 defaults to human units, not base units"
+            return 39891349
+
+        return SimpleNamespace(
+            w3=SimpleNamespace(eth=SimpleNamespace(chain_id=11155111)),
+            get_token_balance=balance,
+        )
+
+    monkeypatch.setattr(agent, "_connect", connect)
+    monkeypatch.setattr(agent, "_token_decimals", lambda *a: 6)
+    cfg = agent.Config("http://unused", "0x" + "11" * 20, None, False, 0.05)
+    args = agent.build_parser().parse_args(["--version", "4", "balance", "USDC"])
+    result = agent.cmd_balance(cfg, args)
+    assert versions == [4]
+    assert result["balance"] == 39891349
+    assert result["balance_human"] == "39.891349"

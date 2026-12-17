@@ -43,7 +43,31 @@ exits nonzero. If waiting for the receipt times out, inspect the printed hash
 on the same RPC before retrying; do not blindly send another swap.
 `SEPOLIA_RPC` overrides the default public endpoint.
 
-### Why v2 works without the v3/v4 library changes
+### Sepolia v4 demo
+
+The equivalent synchronous `Uniswap4` demo is:
+
+```bash
+./demo_sepolia_v4.sh
+# Only with a dedicated funded Sepolia wallet and explicit authorization:
+DEMO_BROADCAST=1 ./demo_sepolia_v4.sh
+```
+
+It uses the same 0.001 native ETH input, USDC output, 1% slippage, chain check,
+receipt check, and before/after balances as the v2 script. The single-hop v4
+PoolKey is native ETH / USDC, **fee 3000, tick spacing 60, zero hooks**.
+No WETH wrapping or ERC-20/Permit2 approval is needed for native input.
+The wrapper uses the library's Sepolia deployment dictionaries; the missing
+PositionDescriptor emits a warning but is not needed for quoting or swapping.
+There are no library contract or constructor changes in this demo.
+
+Read-only quoting and the default dry-run succeeded against public Sepolia
+on 2026-12-17. The complete script also succeeded on a local Sepolia fork;
+see the replay below. **No public v4 transaction is claimed.** To publish one,
+run the broadcast command with your dedicated funded Sepolia wallet, then
+record the public hash, source revision, and approximate setup/review effort.
+
+### Why v2 works without the v3 library changes
 
 The existing library configures this Sepolia v2 deployment:
 
@@ -64,7 +88,7 @@ Use native `ETH` input: the library resolves WETH from the router and needs
 no approval transaction. The skill's `WETH` alias points to the separate v3
 WETH deployment; substituting that alias changes the route. The previous demo
 used v3 on Sepolia, which the wrapper deliberately refuses. v3's address/ABI
-work and v4's deployment/pool work remain separate from this v2 demonstration.
+work remains separate from these v2 and v4 demonstrations.
 
 ### Fork replay and acceptance boundary
 
@@ -93,10 +117,20 @@ Replay on 2026-11-27, library master `16614e1cad120ac8836d6c549f33685cc48491fe`:
 - **Local fork hash only:**
   `0x8f5169e7e540933f7943400edd399d84cb43a329b70a12e64ce9e4f1ba333358`.
 
-The public Sepolia transaction is still outstanding. To close D3, record the
-public-network transaction hash, successful receipt and token transfer, exact
-source revision, and command used. The fork hash above is implementation
-verification, **not** that acceptance receipt.
+The v2 public acceptance receipt was supplied by liquid-8 on 2026-12-17:
+[Sepolia transaction](https://sepolia.etherscan.io/tx/0xd044639a3f749e671fab966385de8201d80b573fe1e40e5fe73c2522626ee24e),
+status 1, block 12,354,012, 0.001 ETH → 39.891926 USDC. The maintainer
+confirmed the README demo, installation from current head, and approximately
+3 minutes overall setup/review effort on
+[uniswap-python/uniswap-python#497](https://github.com/uniswap-python/uniswap-python/issues/497).
+The observed repository head was `1a07a699fffc43c7c0eaf5cce06911ce38b7f585`;
+this is maintainer-reported source provenance, not on-chain proof of a revision.
+
+For the v4 fork replay, use the same local setup but run `demo_sepolia_v4.sh`.
+The fork's source state was block 12,354,265 on 2026-12-17. A fresh account
+funded **only locally** completed the script with status 1 and 125,661 gas,
+receiving 39.891349 USDC for 0.001 ETH. This is fork verification, **not** a
+public v4 acceptance receipt. Chain ID alone cannot distinguish the two.
 
 ## Tests and prior dogfood
 
@@ -104,8 +138,9 @@ verification, **not** that acceptance receipt.
 python3 -m pytest skills/uniswap-trading/tests/ -q
 ```
 
-The 41 offline tests cover safety gates, CLI results, exact amount formatting,
-and the real v4 calldata minimum. The
+The offline tests cover safety gates, CLI results, exact amount formatting,
+the real v4 calldata minimum, v4 raw balances, and both demos' actual CLI
+invocations. The
 repository's default pytest discovery includes these tests. The demo additionally
 needs the live or forked contract state described above.
 
