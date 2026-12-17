@@ -74,7 +74,14 @@ funded, dedicated Sepolia wallet, `DEMO_BROADCAST=1 ./demo_sepolia.sh` sends
 one v2 native-ETH swap and checks its mined receipt. See [README.md](README.md)
 for the tested deployment, fork replay, and public-testnet acceptance evidence.
 
-The v3/v4 Sepolia library gaps do not block this v2 path. Protocol/network
+For the equivalent synchronous v4 path, run `./demo_sepolia_v4.sh` (dry-run)
+or, with explicit authorization and a funded dedicated Sepolia wallet,
+`DEMO_BROADCAST=1 ./demo_sepolia_v4.sh`. It uses native ETH → USDC with fee
+3000, tick spacing 60, and zero hooks; no approval is required. Sepolia's
+missing PositionDescriptor is non-critical for this path. Both balance reads
+and swapping use `Uniswap4`.
+
+The v3 Sepolia library gaps do not block these paths. Protocol/network
 support still depends on the library's contracts and available liquidity;
 an accepted chain ID alone does not establish support.
 
