@@ -305,13 +305,17 @@ def test_v4_demo_balance_uses_v4_and_raw_base_units(monkeypatch):
     def connect(cfg, version):
         versions.append(version)
 
-        def balance(token, *, return_raw=False):
-            assert return_raw, "v4 defaults to human units, not base units"
-            return 39891349
+        def get_token_balance(*a, **k):
+            raise AssertionError("must not call decimals() for raw v4 balances")
 
+        call = SimpleNamespace(call=lambda: 39891349)
+        contract = SimpleNamespace(
+            functions=SimpleNamespace(balanceOf=lambda addr: call)
+        )
         return SimpleNamespace(
             w3=SimpleNamespace(eth=SimpleNamespace(chain_id=11155111)),
-            get_token_balance=balance,
+            get_token_balance=get_token_balance,
+            erc20_contract=lambda token: contract,
         )
 
     monkeypatch.setattr(agent, "_connect", connect)

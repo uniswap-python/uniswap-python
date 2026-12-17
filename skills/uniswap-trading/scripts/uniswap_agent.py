@@ -376,7 +376,8 @@ def cmd_balance(cfg: Config, args: argparse.Namespace) -> dict[str, Any]:
     if token == ETH:
         balance = int(client.w3.eth.get_balance(address))
     elif args.version == 4:
-        balance = int(client.get_token_balance(token, return_raw=True))
+        # balanceOf() only: Uniswap4.get_token_balance() also requires decimals().
+        balance = int(client.erc20_contract(token).functions.balanceOf(address).call())
     else:
         balance = int(client.get_token_balance(token))
     result = {"chain_id": chain_id, "token": token, "balance": balance}
