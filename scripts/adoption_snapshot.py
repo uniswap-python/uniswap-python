@@ -5,6 +5,7 @@ adoption_snapshot.py — Uniswap-Python Adoption Metrics
 Usage:
   python3 scripts/adoption_snapshot.py [--out DIR]
   python3 scripts/adoption_snapshot.py --report BASELINE.json
+  python3 scripts/adoption_snapshot.py --summary metrics/
 
 Modes:
   Snapshot (default): Emits a dated JSON + Markdown snapshot of:
@@ -21,6 +22,10 @@ Modes:
     The current UTC day is excluded from period totals — its Traffic row is
     still accumulating (the 06:00 UTC scheduled run would otherwise undercount).
 
+  Summary (--summary DIR): offline cumulative report over every stored
+    snapshot: counters first -> latest, clone/view totals reconstructed from
+    the daily series, and PyPI downloads summed from the per-day figures.
+
 GitHub Traffic cannot be read with GitHub Actions' default GITHUB_TOKEN
 (it 403s even with contents: write). Use a PAT:
 
@@ -36,6 +41,7 @@ so a failed collector does not get committed as a successful snapshot.
 
 Version-split download counts require BigQuery — not yet wired; see TODO below.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -81,7 +87,9 @@ def _request_json(
             if retryable:
                 retry_after = e.headers.get("Retry-After") if e.headers else None
                 try:
-                    delay = min(int(retry_after), 30) if retry_after else 2 ** (attempt + 1)
+                    delay = (
+                        min(int(retry_after), 30) if retry_after else 2 ** (attempt + 1)
+                    )
                 except (TypeError, ValueError):
                     delay = 2 ** (attempt + 1)
                 # pypistats.org 429s with no Retry-After; give it a couple of seconds.
@@ -105,7 +113,9 @@ def _gh(path: str, token: str | None = None) -> tuple[dict | list | None, str | 
     return _request_json(url, headers)
 
 
-def _fetch_json(url: str, headers: dict | None = None) -> tuple[dict | None, str | None]:
+def _fetch_json(
+    url: str, headers: dict | None = None
+) -> tuple[dict | None, str | None]:
     data, err = _request_json(url, headers)
     if isinstance(data, list):
         return None, "expected JSON object, got list"
@@ -411,12 +421,12 @@ def format_markdown(m: dict) -> str:
     versions = m.get("pypi_versions", [])
 
     sections = [
-        f"# uniswap-python Adoption Snapshot",
-        f"",
+        "# uniswap-python Adoption Snapshot",
+        "",
         f"**Snapshot date**: {m['snapshot_at']}",
-        f"",
-        f"## GitHub",
-        f"",
+        "",
+        "## GitHub",
+        "",
         _md_table(
             ["Metric", "Value"],
             [
@@ -426,12 +436,16 @@ def format_markdown(m: dict) -> str:
                 ["Open Issues", gh.get("open_issues", "N/A")],
             ],
         ),
-        f"",
-        f"## GitHub Traffic (14-day window)",
-        f"",
+        "",
+        "## GitHub Traffic (14-day window)",
+        "",
     ]
 
-    traffic_err = traffic.get("error") or traffic.get("clones_error") or traffic.get("views_error")
+    traffic_err = (
+        traffic.get("error")
+        or traffic.get("clones_error")
+        or traffic.get("views_error")
+    )
     if "note" in traffic and not traffic_err:
         sections += [f"_{traffic['note']}_", ""]
     elif traffic_err:
@@ -444,7 +458,10 @@ def format_markdown(m: dict) -> str:
                     ["Clones (14d)", traffic.get("clones_14d", "N/A")],
                     ["Unique Cloners (14d)", traffic.get("unique_cloners_14d", "N/A")],
                     ["Views (14d)", traffic.get("views_14d", "N/A")],
-                    ["Unique Visitors (14d)", traffic.get("unique_visitors_14d", "N/A")],
+                    [
+                        "Unique Visitors (14d)",
+                        traffic.get("unique_visitors_14d", "N/A"),
+                    ],
                     [
                         "Daily series stored",
                         f"{len(traffic.get('clones_daily') or [])} clone-days / "
@@ -456,8 +473,8 @@ def format_markdown(m: dict) -> str:
         ]
 
     sections += [
-        f"## PyPI Downloads",
-        f"",
+        "## PyPI Downloads",
+        "",
         _md_table(
             ["Period", "Downloads"],
             [
@@ -466,16 +483,19 @@ def format_markdown(m: dict) -> str:
                 ["Last month", pypi.get("downloads_last_month", "N/A")],
             ],
         ),
-        f"",
+        "",
         f"_{pypi.get('version_split_note') or pypi.get('note', '')}_",
-        f"",
-        f"## Recent Releases",
-        f"",
+        "",
+        "## Recent Releases",
+        "",
         _md_table(
             ["Version", "Released"],
-            [[v.get("version", "?"), v.get("released", "?")[:10]] for v in versions[:5]],
+            [
+                [v.get("version", "?"), v.get("released", "?")[:10]]
+                for v in versions[:5]
+            ],
         ),
-        f"",
+        "",
     ]
 
     return "\n".join(sections)
@@ -625,9 +645,24 @@ def format_report(
         _md_table(
             ["Metric", "Baseline", "Current", "Delta"],
             [
-                ["Stars", bg.get("stars", "N/A"), cg.get("stars", "N/A"), _delta(bg.get("stars"), cg.get("stars"))],
-                ["Forks", bg.get("forks", "N/A"), cg.get("forks", "N/A"), _delta(bg.get("forks"), cg.get("forks"))],
-                ["Watchers", bg.get("watchers", "N/A"), cg.get("watchers", "N/A"), _delta(bg.get("watchers"), cg.get("watchers"))],
+                [
+                    "Stars",
+                    bg.get("stars", "N/A"),
+                    cg.get("stars", "N/A"),
+                    _delta(bg.get("stars"), cg.get("stars")),
+                ],
+                [
+                    "Forks",
+                    bg.get("forks", "N/A"),
+                    cg.get("forks", "N/A"),
+                    _delta(bg.get("forks"), cg.get("forks")),
+                ],
+                [
+                    "Watchers",
+                    bg.get("watchers", "N/A"),
+                    cg.get("watchers", "N/A"),
+                    _delta(bg.get("watchers"), cg.get("watchers")),
+                ],
             ],
         ),
         "",
@@ -640,12 +675,28 @@ def format_report(
         _md_table(
             ["Period", "Baseline", "Current", "Window delta"],
             [
-                ["Last day", bp.get("downloads_last_day", "N/A"), cp.get("downloads_last_day", "N/A"),
-                 _delta(bp.get("downloads_last_day"), cp.get("downloads_last_day"))],
-                ["Last week", bp.get("downloads_last_week", "N/A"), cp.get("downloads_last_week", "N/A"),
-                 _delta(bp.get("downloads_last_week"), cp.get("downloads_last_week"))],
-                ["Last month", bp.get("downloads_last_month", "N/A"), cp.get("downloads_last_month", "N/A"),
-                 _delta(bp.get("downloads_last_month"), cp.get("downloads_last_month"))],
+                [
+                    "Last day",
+                    bp.get("downloads_last_day", "N/A"),
+                    cp.get("downloads_last_day", "N/A"),
+                    _delta(bp.get("downloads_last_day"), cp.get("downloads_last_day")),
+                ],
+                [
+                    "Last week",
+                    bp.get("downloads_last_week", "N/A"),
+                    cp.get("downloads_last_week", "N/A"),
+                    _delta(
+                        bp.get("downloads_last_week"), cp.get("downloads_last_week")
+                    ),
+                ],
+                [
+                    "Last month",
+                    bp.get("downloads_last_month", "N/A"),
+                    cp.get("downloads_last_month", "N/A"),
+                    _delta(
+                        bp.get("downloads_last_month"), cp.get("downloads_last_month")
+                    ),
+                ],
             ],
         ),
         "",
@@ -655,12 +706,264 @@ def format_report(
 
 
 # ---------------------------------------------------------------------------
+# Cumulative summary (offline, reads committed snapshots only)
+# ---------------------------------------------------------------------------
+
+
+def _latest_per_day(snapshots: list[dict]) -> list[dict]:
+    """One snapshot per UTC day (the latest), sorted by day."""
+    by_day: dict[str, dict] = {}
+    for snap in snapshots:
+        day = _snapshot_day(snap)
+        if len(day) != 10:
+            continue
+        prev = by_day.get(day)
+        if prev is None or str(snap.get("snapshot_at")) > str(prev.get("snapshot_at")):
+            by_day[day] = snap
+    return [by_day[d] for d in sorted(by_day)]
+
+
+def _int_or_none(value) -> int | None:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _series_bounds(
+    snapshots: list[dict], series_field: str
+) -> tuple[str | None, str | None]:
+    days = [
+        str(row.get("date") or "")[:10]
+        for snap in snapshots
+        for row in ((snap.get("github_traffic") or {}).get(series_field) or [])
+        if isinstance(row, dict)
+    ]
+    days = [d for d in days if len(d) == 10]
+    return (min(days), max(days)) if days else (None, None)
+
+
+def _peak_day(
+    snapshots: list[dict], series_field: str, start: str, end: str
+) -> tuple[str, int] | None:
+    by_day: dict[str, int] = {}
+    for snap in snapshots:
+        for row in (snap.get("github_traffic") or {}).get(series_field) or []:
+            if not isinstance(row, dict):
+                continue
+            day = str(row.get("date") or "")[:10]
+            n = _int_or_none(row.get("count"))
+            if n is None or not (start <= day <= end):
+                continue
+            by_day[day] = max(by_day.get(day, n), n)
+    if not by_day:
+        return None
+    day = max(by_day, key=lambda d: (by_day[d], d))
+    return day, by_day[day]
+
+
+def pypi_daily_downloads(snapshots: list[dict]) -> dict[str, int]:
+    """Map day -> downloads from each snapshot's ``downloads_last_day``.
+
+    pypistats' "last day" is the most recent *complete* UTC day, i.e. the
+    day before the snapshot. Days with no snapshot are simply absent, so a
+    sum over this map is a lower bound on downloads for the covered span.
+    """
+    out: dict[str, int] = {}
+    for snap in _latest_per_day(snapshots):
+        n = _int_or_none((snap.get("pypi") or {}).get("downloads_last_day"))
+        if n is None:
+            continue
+        day = (date.fromisoformat(_snapshot_day(snap)) - timedelta(days=1)).isoformat()
+        out[day] = n
+    return out
+
+
+def format_summary(snapshots: list[dict]) -> str:
+    """Cumulative adoption summary across every stored snapshot.
+
+    Offline: reads only the committed ``adoption-*.json`` files. Counters
+    (stars, forks, watchers) are reported first -> latest. Clone/view totals
+    are reconstructed from the stored daily series (never by adding 14-day
+    windows), and PyPI totals sum the per-day figures the snapshots captured.
+    """
+    snaps = _latest_per_day(snapshots)
+    if not snaps:
+        return "# uniswap-python Adoption Summary\n\n_No snapshots found._\n"
+
+    first, last = snaps[0], snaps[-1]
+    first_day, last_day = _snapshot_day(first), _snapshot_day(last)
+    lines = [
+        "# uniswap-python Adoption Summary — Cumulative",
+        "",
+        f"Snapshots: **{len(snaps)}** daily files, {first_day} → {last_day}.",
+        "Generated offline from the committed `metrics/adoption-*.json` files "
+        "(`python3 scripts/adoption_snapshot.py --summary metrics/`).",
+        "",
+        "## GitHub counters",
+        "",
+    ]
+
+    rows = []
+    for key, label in (
+        ("stars", "Stars"),
+        ("forks", "Forks"),
+        ("watchers", "Watchers"),
+    ):
+        values = [
+            v
+            for v in (_int_or_none((s.get("github") or {}).get(key)) for s in snaps)
+            if v is not None
+        ]
+        start_v = _int_or_none((first.get("github") or {}).get(key))
+        end_v = _int_or_none((last.get("github") or {}).get(key))
+        rows.append(
+            [
+                label,
+                start_v,
+                end_v,
+                _delta(start_v, end_v),
+                min(values) if values else None,
+                max(values) if values else None,
+            ]
+        )
+    lines += [
+        _md_table(
+            [
+                "Metric",
+                f"First ({first_day})",
+                f"Latest ({last_day})",
+                "Change",
+                "Min",
+                "Max",
+            ],
+            rows,
+        ),
+        "",
+    ]
+
+    # Traffic: union of stored daily series up to the last complete UTC day.
+    lines += ["## GitHub traffic (cumulative)", ""]
+    series_start, _ = _series_bounds(snaps, "clones_daily")
+    end, partial_day = complete_period_end(last_day)
+    if series_start is None or end < series_start:
+        lines += ["_No daily traffic series stored yet._", ""]
+    else:
+        clones = reconstruct_period_counts(snaps, series_start, end, "clones_daily")
+        views = reconstruct_period_counts(snaps, series_start, end, "views_daily")
+        peak_c = _peak_day(snaps, "clones_daily", series_start, end)
+        peak_v = _peak_day(snaps, "views_daily", series_start, end)
+
+        def _avg(r: dict) -> str:
+            if not r["total"] or not r["days_covered"]:
+                return "N/A"
+            return f"{r['total'] / r['days_covered']:.1f}"
+
+        def _peak(p) -> str:
+            return f"{p[1]} ({p[0]})" if p else "N/A"
+
+        lines += [
+            f"Period {series_start} → {end} (earliest stored daily row through "
+            "the last complete UTC day).",
+            "",
+            _md_table(
+                ["Metric", "Total", "Daily avg", "Peak day", "Coverage"],
+                [
+                    [
+                        "Clones",
+                        clones["total"],
+                        _avg(clones),
+                        _peak(peak_c),
+                        f"{clones['days_covered']}/{clones['days_span']} days",
+                    ],
+                    [
+                        "Views",
+                        views["total"],
+                        _avg(views),
+                        _peak(peak_v),
+                        f"{views['days_covered']}/{views['days_span']} days",
+                    ],
+                ],
+            ),
+            "",
+        ]
+        if partial_day:
+            lines += [
+                f"_{partial_day} excluded — its traffic row is still accumulating._",
+                "",
+            ]
+        missing = sorted(set(clones["missing_days"] + views["missing_days"]))
+        if missing:
+            shown = missing[:12]
+            extra = f" (+{len(missing) - 12} more)" if len(missing) > 12 else ""
+            lines += [f"_Gaps: {', '.join(shown)}{extra}_", ""]
+        lines += [
+            "Unique cloners/visitors are not additive across days, so only "
+            "the latest 14-day window is shown for them: "
+            f"{(last.get('github_traffic') or {}).get('unique_cloners_14d', 'N/A')} unique cloners, "
+            f"{(last.get('github_traffic') or {}).get('unique_visitors_14d', 'N/A')} unique visitors.",
+            "",
+        ]
+
+    # PyPI: sum of the per-day figures captured by snapshots.
+    lines += ["## PyPI downloads (cumulative)", ""]
+    daily = pypi_daily_downloads(snaps)
+    if not daily:
+        lines += ["_No PyPI daily figures stored._", ""]
+    else:
+        p_start, p_end = min(daily), max(daily)
+        span = len(_days_in_range(p_start, p_end))
+        peak_day = max(daily, key=lambda d: (daily[d], d))
+        lp = last.get("pypi") or {}
+        lines += [
+            _md_table(
+                ["Metric", "Value"],
+                [
+                    [
+                        f"Downloads on captured days ({p_start} → {p_end})",
+                        sum(daily.values()),
+                    ],
+                    ["Days captured", f"{len(daily)}/{span}"],
+                    ["Peak day", f"{daily[peak_day]} ({peak_day})"],
+                    [
+                        f"Latest rolling 7 days ({last_day})",
+                        lp.get("downloads_last_week", "N/A"),
+                    ],
+                    [
+                        f"Latest rolling 30 days ({last_day})",
+                        lp.get("downloads_last_month", "N/A"),
+                    ],
+                ],
+            ),
+            "",
+            "_Each snapshot records pypistats' previous-day count; days without "
+            "a snapshot are not counted, so the total is a lower bound for the span._",
+            "",
+        ]
+
+    versions = last.get("pypi_versions") or []
+    if versions and isinstance(versions[0], dict):
+        lines += [
+            "## Latest release",
+            "",
+            f"{versions[0].get('version', 'N/A')} — released {str(versions[0].get('released', 'N/A'))[:10]}",
+            "",
+        ]
+
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
 
 
 def _token_from_env() -> str | None:
-    return os.environ.get("ADOPTION_GITHUB_TOKEN") or os.environ.get("GITHUB_TOKEN") or None
+    return (
+        os.environ.get("ADOPTION_GITHUB_TOKEN")
+        or os.environ.get("GITHUB_TOKEN")
+        or None
+    )
 
 
 def main() -> None:
@@ -668,7 +971,9 @@ def main() -> None:
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--out", default="metrics", help="Output directory (default: metrics/)")
+    parser.add_argument(
+        "--out", default="metrics", help="Output directory (default: metrics/)"
+    )
     parser.add_argument(
         "--report",
         metavar="BASELINE.json",
@@ -681,6 +986,12 @@ def main() -> None:
         "period traffic (default: directory of --report)",
     )
     parser.add_argument(
+        "--summary",
+        metavar="METRICS_DIR",
+        help="Summary mode: print a cumulative report from stored snapshots "
+        "(offline, no network)",
+    )
+    parser.add_argument(
         "--strict",
         action="store_true",
         help="Exit 1 if any collector failed (default in GitHub Actions)",
@@ -691,6 +1002,17 @@ def main() -> None:
         help="Write snapshot and exit 0 even if some collectors failed",
     )
     args = parser.parse_args()
+
+    if args.summary:
+        snapshots = load_snapshots(Path(args.summary))
+        if not snapshots:
+            print(
+                f"ERROR: no adoption-*.json snapshots in {args.summary}",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        print(format_summary(snapshots))
+        return
 
     token = _token_from_env()
     in_actions = os.environ.get("GITHUB_ACTIONS") == "true"
@@ -706,7 +1028,9 @@ def main() -> None:
             sys.exit(1)
         baseline = json.loads(baseline_path.read_text())
         current = collect_metrics(token, now=collected_at)
-        metrics_dir = Path(args.metrics_dir) if args.metrics_dir else baseline_path.parent
+        metrics_dir = (
+            Path(args.metrics_dir) if args.metrics_dir else baseline_path.parent
+        )
         snapshots = load_snapshots(metrics_dir)
         print(format_report(baseline, current, snapshots, now=collected_at.date()))
         errors = collection_errors(current, require_traffic=strict)
@@ -735,8 +1059,10 @@ def main() -> None:
 
     gh = metrics.get("github", {})
     pypi = metrics.get("pypi", {})
-    print(f"Stars: {gh.get('stars', 'N/A')}  Forks: {gh.get('forks', 'N/A')}  "
-          f"PyPI/month: {pypi.get('downloads_last_month', 'N/A')}")
+    print(
+        f"Stars: {gh.get('stars', 'N/A')}  Forks: {gh.get('forks', 'N/A')}  "
+        f"PyPI/month: {pypi.get('downloads_last_month', 'N/A')}"
+    )
 
     if errors:
         print("Collector errors:", file=sys.stderr)

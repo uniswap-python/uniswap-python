@@ -31,6 +31,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.ADOPTION_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}
         run: python3 scripts/adoption_snapshot.py --out metrics/ --strict
 
+      - name: Refresh cumulative summary
+        run: python3 scripts/adoption_snapshot.py --summary metrics/ > metrics/SUMMARY.md
+
       - name: Commit snapshot
         run: |
           set -euo pipefail
