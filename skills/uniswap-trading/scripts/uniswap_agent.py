@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Agent-facing CLI wrapper around uniswap-python.
 
-Designed to be invoked by AI agents (Claude Code skills, gptme tools, MCP
-servers) as a plain subprocess. Every command supports ``--json`` for
-machine-readable output.
+Agents can run this CLI as a subprocess. Every command supports ``--json``
+for machine-readable output.
 
 Safety model (testnet-first):
 - Read-only commands (status, quote, balance) work on any chain.

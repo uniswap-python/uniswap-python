@@ -14,9 +14,6 @@ This library attempts to present a clean interface to Uniswap, but in order to u
 Installation
 ------------
 
-For Claude Code, gptme or another agent, follow the :doc:`agent-skill` guide.
-The skill scripts live in the repository and are separate from the PyPI wheel.
-
 You can install the latest release from PyPI, or install the latest commit directly from git:
 
 .. code:: sh
@@ -27,13 +24,16 @@ You can install the latest release from PyPI, or install the latest commit direc
 
     # or install from git:
     
-    pip install git+git://github.com/uniswap-python/uniswap-python.git
+    pip install git+https://github.com/uniswap-python/uniswap-python.git
 
     # or clone and install with poetry:
 
     git clone https://github.com/uniswap-python/uniswap-python.git
     cd uniswap-python
     poetry install
+
+To connect an agent, follow the :doc:`agent-skill` guide.
+The skill scripts live in the repository and are separate from the PyPI wheel.
 
 
 Initializing the Uniswap class

@@ -37,11 +37,13 @@ To try the same trade through v2, run this from the same directory.
 Connect an agent
 ----------------
 
-* For **Claude Code**, copy or symlink the entire ``skills/uniswap-trading``
-  directory to ``.claude/skills/uniswap-trading`` in your project.
-* For **gptme**, add the skill directory to your configured lessons or skills path.
-* For **other agents**, run the CLI as a subprocess with ``--json``. Read the
-  JSON object from standard output and diagnostics from standard error.
+If your agent supports ``SKILL.md``, copy or symlink the entire
+``skills/uniswap-trading`` directory into its skills directory. Keep
+``SKILL.md`` and the ``scripts/`` directory together.
+
+Agents can also run the CLI directly with ``--json``. Read the result
+from standard output on success or the error from standard error on
+failure.
 
 JSON examples
 -------------

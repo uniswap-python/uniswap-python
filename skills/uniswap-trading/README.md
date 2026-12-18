@@ -1,9 +1,9 @@
 # uniswap-trading agent skill
 
-An AI-agent integration for uniswap-python: [SKILL.md](SKILL.md) plus a
-subprocess CLI, `scripts/uniswap_agent.py --json`. Agents can quote, inspect
-balances, and prepare swaps. Transactions require an explicit `--broadcast`;
-production-chain broadcasts additionally require both mainnet opt-ins.
+Use [`uniswap-trading`](SKILL.md) to get quotes, check balances, and preview
+swaps. Agents can load the skill or call the CLI directly. Sending a
+transaction requires `--broadcast`. Production chains also require both
+mainnet opt-ins.
 
 ## Install
 
@@ -11,12 +11,15 @@ Use a repository checkout containing this directory and install the library
 from its root with `python3 -m pip install .` in a virtual environment. The
 Python wheel does not install the skill files.
 
-- **Claude Code:** symlink or copy this directory into
-  `~/.claude/skills/uniswap-trading` or a project's `.claude/skills/`.
-- **gptme:** add this directory to the configured lessons/skills path.
-- **Other agents:** invoke the CLI as a subprocess. Stdout contains a JSON
-  object; errors go to stderr. Exit codes: 0 success, 1 runtime error,
-  2 safety refusal.
+If your agent supports `SKILL.md`, copy or symlink the whole
+`uniswap-trading` directory into its skills directory. Keep `SKILL.md`
+and `scripts/` together.
+
+Any agent that can run commands and read JSON can invoke
+`scripts/uniswap_agent.py --json` directly from this directory.
+On success, the CLI writes a JSON object to stdout and exits with code 0.
+On failure, it writes the error to stderr and exits with code 1 for a
+runtime error or 2 for a safety refusal.
 
 ## Sepolia demo
 
