@@ -1501,6 +1501,18 @@ class Uniswap:
         sqrtPriceLow: float,
         sqrtPriceHigh: float,
     ) -> float:
+        """
+        Amount of ``token0`` held by ``liquidity`` within a tick range, given the current price.
+
+        The current price is clamped into the range. Prices are plain square roots
+        of the price (``1.0001 ** (tick / 2)``), not X96-scaled. The result is in
+        raw token units (not adjusted for decimals).
+
+        :param liquidity: Liquidity of the range.
+        :param sqrtPrice: Square root of the current price.
+        :param sqrtPriceLow: Square root of the price at the lower tick.
+        :param sqrtPriceHigh: Square root of the price at the upper tick.
+        """
         sqrtPrice = max(min(sqrtPrice, sqrtPriceHigh), sqrtPriceLow)
         return liquidity * (sqrtPriceHigh - sqrtPrice) / (sqrtPrice * sqrtPriceHigh)
 
@@ -1511,6 +1523,11 @@ class Uniswap:
         sqrtPriceLow: float,
         sqrtPriceHigh: float,
     ) -> float:
+        """
+        Amount of ``token1`` held by ``liquidity`` within a tick range, given the current price.
+
+        Same arguments and units as :meth:`get_token0_in_pool`.
+        """
         sqrtPrice = max(min(sqrtPrice, sqrtPriceHigh), sqrtPriceLow)
         return liquidity * (sqrtPrice - sqrtPriceLow)
 
@@ -1518,6 +1535,14 @@ class Uniswap:
     def get_max_tick_from_wordpos(
         self, wordPos: int, bitmap: str, tick_spacing: int, fee: int
     ) -> int:
+        """
+        Upper bound of the ticks covered by a tickBitmap word.
+
+        :param wordPos: Index of the word in the pool's ``tickBitmap``.
+        :param bitmap: Binary string of the word, as returned by ``bin(word)``. Its length scales the result.
+        :param tick_spacing: Tick spacing of the pool.
+        :param fee: Fee tier of the pool.
+        """
         compressed_tick = wordPos << 8
         _tick = compressed_tick * tick_spacing
         min_tick_in_word = nearest_tick(_tick, fee)
@@ -1528,6 +1553,13 @@ class Uniswap:
     def get_min_tick_from_wordpos(
         self, wordPos: int, tick_spacing: int, fee: int
     ) -> int:
+        """
+        Lower bound of the ticks covered by a tickBitmap word.
+
+        :param wordPos: Index of the word in the pool's ``tickBitmap``.
+        :param tick_spacing: Tick spacing of the pool.
+        :param fee: Fee tier of the pool.
+        """
         compressed_tick = wordPos << 8
         _tick = compressed_tick * tick_spacing
         min_tick_in_word = nearest_tick(_tick, fee)
@@ -1542,6 +1574,16 @@ class Uniswap:
         fee: int,
         left: bool = True,
     ) -> int | bool:
+        """
+        Find the largest or smallest tick in a pool's initialized tick range using its tickBitmap.
+
+        :param bitmap_spacing: ``(min, max)`` range of word positions to scan.
+        :param pool: Pool contract instance.
+        :param tick_spacing: Tick spacing of the pool.
+        :param fee: Fee tier of the pool.
+        :param left: If True, search for the maximum tick; otherwise the minimum tick.
+        :return: The tick, or ``False`` if no word in the range has an initialized tick.
+        """
         # searching to the left (finding max tick)
         if left:
             min_wordPos = bitmap_spacing[1]
@@ -2020,6 +2062,25 @@ class Uniswap:
 
     @supports([3])
     def mint_position(self, pool: Contract, amount0: int, amount1: int) -> HexBytes:
+        """
+        Mint a full-range liquidity position (work in progress).
+
+        Approves ``amount0`` of ``token0`` and ``amount1 * 1000`` of ``token1`` to the
+        position manager, then mints with ``MIN_TICK``/``MAX_TICK`` bounds, zero
+        minimum amounts and a 10 minute deadline. The mint is sent through the node
+        (``from`` the client's address, fixed gas limit of 417918), so it needs an
+        account the node can sign for. It also prints the encoded call and the
+        transaction hash.
+
+        .. warning::
+            Unfinished. The source carries FIXMEs reporting that the mint call can
+            revert, and this has not been confirmed resolved.
+
+        :param pool: Pool contract instance.
+        :param amount0: Desired amount of ``token0``, in raw token units.
+        :param amount1: Desired amount of ``token1``, in raw token units.
+        :return: Hash of the mint transaction.
+        """
         pool_immutables = self.get_pool_immutables(pool)
 
         token0 = pool_immutables["token0"]

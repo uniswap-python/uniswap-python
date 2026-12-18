@@ -438,7 +438,16 @@ class Uniswap4:
         """
         Retrieves position info in a pool.
 
-        :param token_id: TokenID of the correspoding NFT
+        :param token0: Address of the first token of the pool.
+        :param token1: Address of the second token of the pool. The two tokens are sorted by address.
+        :param fee: Fee tier of the pool.
+        :param tick_spacing: Tick spacing of the pool.
+        :param hooks: Address of the pool's hooks contract.
+        :param owner: Owner of the position (the PositionManager contract for positions minted through it).
+        :param tick_lower: Lower tick of the position.
+        :param tick_upper: Upper tick of the position.
+        :param token_id: TokenID of the corresponding NFT, used as the position salt.
+        :return: A dictionary with ``liquidity``, ``feeGrowthInside0LastX128`` and ``feeGrowthInside1LastX128``.
         """
         if token0.lower() > token1.lower():
             token1, token0 = token0, token1
@@ -2938,6 +2947,20 @@ class Uniswap4:
     ) -> dict:
         """
         Get the value of a liquidity position given its token ID.
+
+        Amounts are for the position's current liquidity at the pool's current price.
+        Unclaimed fees are not computed yet: ``unclaimed_fees0`` and ``unclaimed_fees1``
+        are always 0, and ``total_amount0``/``total_amount1`` equal the principal.
+
+        :param token_id: The token ID of the position NFT.
+        :param token0_decimals: Decimals of the pool's first token.
+        :param token1_decimals: Decimals of the pool's second token.
+        :return: A dictionary with the following keys:
+
+            - ``amount0``, ``amount1``: Principal in each token, in raw token units
+            - ``unclaimed_fees0``, ``unclaimed_fees1``: Always 0 (not implemented)
+            - ``total_amount0``, ``total_amount1``: Same as ``amount0``/``amount1``
+            - ``value_in_token0``, ``value_in_token1``: Total value expressed in either token, as a ``Decimal``, adjusted for decimals
         """
         liquidity: int = self.position_manager_get_position_liquidity(token_id)
         position_info = self.get_position_info(token_id)
@@ -3474,6 +3497,14 @@ class Uniswap4:
     def encode_actions_with_params(
         self, actions: list[int], params: list[list]
     ) -> dict:
+        """
+        Encode a list of v4 PositionManager actions and their parameters, e.g. for ``modifyLiquidities``.
+
+        :param actions: Action codes (see ``v4_actions`` in ``uniswap.constants``).
+        :param params: One list of ABI arguments per action, in the same order.
+        :return: A dict with ``actions`` (packed ``uint8`` action bytes) and ``params`` (list of ABI-encoded parameter bytes).
+        :raises IndexError: If an action code is not in ``v4_actions``.
+        """
         encoded_actions_abi = ["uint8"] * len(actions)
         encoded_actions: bytes = encode_packed(encoded_actions_abi, actions)
         encoded_params: list[bytes] = []
@@ -3625,6 +3656,17 @@ class Uniswap4:
     def get_amounts_for_liquidity_by_ticks(
         self, ratio_current_x96: int, tick_lower: int, tick_upper: int, liquidity: int
     ) -> dict:
+        """
+        Amounts of ``token0`` and ``token1`` for a given liquidity between two ticks.
+
+        Like :meth:`get_amounts_for_liquidity`, with the price range given as ticks.
+
+        :param ratio_current_x96: Current ``sqrtPriceX96`` of the pool.
+        :param tick_lower: Lower tick of the position.
+        :param tick_upper: Upper tick of the position.
+        :param liquidity: Liquidity of the position.
+        :return: A dict with ``amount0`` and ``amount1``, in raw token units.
+        """
         sqrt_ratio_a_x96 = get_sqrt_ratio_at_tick(tick_lower)
         sqrt_ratio_b_x96 = get_sqrt_ratio_at_tick(tick_upper)
         return_value: dict = self.get_amounts_for_liquidity(
@@ -3640,6 +3682,17 @@ class Uniswap4:
         amount0: int,
         amount1: int,
     ) -> int:
+        """
+        Liquidity obtainable from given token amounts between two ticks.
+
+        Like :meth:`get_liquidity_for_amounts`, with the price range given as ticks.
+
+        :param ratio_current_x96: Current ``sqrtPriceX96`` of the pool.
+        :param tick_lower: Lower tick of the position.
+        :param tick_upper: Upper tick of the position.
+        :param amount0: Amount of ``token0``, in raw token units.
+        :param amount1: Amount of ``token1``, in raw token units.
+        """
         sqrt_ratio_a_x96 = get_sqrt_ratio_at_tick(tick_lower)
         sqrt_ratio_b_x96 = get_sqrt_ratio_at_tick(tick_upper)
         liquidity = self.get_liquidity_for_amounts(
@@ -3857,9 +3910,18 @@ class Uniswap4:
         return return_balance
 
     def load_contract_with_abi(self, abi_name: str, address: AddressLike) -> Contract:
+        """
+        Load a contract bound to ``address`` using one of the bundled ABIs.
+
+        :param abi_name: Name of the ABI file shipped with the package (e.g. ``"erc20"``).
+        :param address: Address of the deployed contract.
+        """
         return self.w3.eth.contract(address=address, abi=_load_abi(abi_name))
 
     def erc20_contract(self, token_addr: AddressLike) -> Contract:
+        """
+        Load an ERC-20 contract at ``token_addr`` using the bundled ERC-20 ABI.
+        """
         return self.load_contract_with_abi(abi_name="erc20", address=token_addr)
 
     def _deadline(self) -> int:
