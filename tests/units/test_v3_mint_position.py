@@ -88,13 +88,10 @@ def test_mint_estimates_gas_when_use_estimate_gas_is_off(cls):
     function.build_transaction = mock(side_effect=dict)
     tx_params = {"nonce": 0}
     client._get_tx_params = mock(return_value=tx_params)
+    result = client._build_and_send_tx(function, force_estimate=True)
     if is_async:
         client.w3.eth.account.sign_transaction = Mock()
         client.w3.eth.send_raw_transaction = AsyncMock(return_value=b"tx")
-        run = asyncio.run
-    else:
-        run = lambda r: r  # noqa: E731
-
-    run(client._build_and_send_tx(function, force_estimate=True))
+        asyncio.run(result)
 
     assert client.w3.eth.account.sign_transaction.call_args.args[0]["gas"] == 1_200_000
