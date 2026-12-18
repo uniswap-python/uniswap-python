@@ -65,6 +65,9 @@ html_logo = "_static/logo.png"
 html_favicon = "_static/favicon.png"
 
 html_theme_options = {
+    # Disable PyData’s hidden navbar so its duplicate toggles cannot capture
+    # the sidebar handlers intended for the visible Sphinx Book Theme buttons.
+    "navbar_persistent": [],
     "repository_url": "https://github.com/shanefontaine/uniswap-python",
     "path_to_docs": "docs",
     "use_repository_button": True,
