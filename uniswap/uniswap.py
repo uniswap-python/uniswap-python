@@ -1582,7 +1582,11 @@ class Uniswap:
         :param tick_spacing: Tick spacing of the pool.
         :param fee: Fee tier of the pool.
         :param left: If True, search for the maximum tick; otherwise the minimum tick.
-        :return: The tick, or ``False`` if no word in the range has an initialized tick.
+        :return: The computed tick bound, or ``False`` if the scan finds no tick.
+
+        .. warning::
+            The current scan skips words with a single initialized tick because it
+            ignores the leading set bit. It can return ``False`` even when such ticks exist.
         """
         # searching to the left (finding max tick)
         if left:

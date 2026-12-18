@@ -2751,11 +2751,12 @@ class AsyncUniswap4:
         Replaces pending transaction with zero-value ETH transfer
 
         :param address_to: Zero address or any other valid address to which the zero-value transaction will be sent
-        :param gas_price: Gas price (legacy) and max fee per gas (EIP-1559), in gwei.
+        :param gas_price: Gas price (legacy) and max fee per gas (EIP-1559), in gwei. For EIP-1559 this is truncated to whole gwei.
         :param priority_fee: Max priority fee per gas, in gwei.
         :param custom_nonce: Optional. The nonce to use for the transaction.
 
-        `gas_price` and `priority_fee` MUST be at least 20% higher than the values of the original transaction.
+        The effective fees, after truncation, MUST be at least 20% higher than the values of the original transaction.
+        For EIP-1559, ensure the max fee is also at least the priority fee; values below 1 gwei truncate to zero.
         """
         drop_gas = (
             int(self.gas_limit)
