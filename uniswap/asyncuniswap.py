@@ -1607,14 +1607,15 @@ class AsyncUniswap:
         left: bool = True,
     ) -> int | bool:
         """
-        Find the largest or smallest tick in a pool's initialized tick range using its tickBitmap.
+        Compute approximate bounds of a pool's initialized tick range using its tickBitmap.
 
         :param bitmap_spacing: ``(min, max)`` range of word positions to scan.
         :param pool: Pool contract instance.
         :param tick_spacing: Tick spacing of the pool.
         :param fee: Fee tier of the pool.
-        :param left: If True, search for the maximum tick; otherwise the minimum tick.
-        :return: The computed tick bound, or ``False`` if the scan finds no tick.
+        :param left: If True, compute the upper scan bound; otherwise the lower scan bound.
+        :return: An approximate scan bound, not necessarily an initialized tick, or
+            ``False`` if the scan finds no tick.
 
         .. warning::
             The current scan skips words with a single initialized tick because it

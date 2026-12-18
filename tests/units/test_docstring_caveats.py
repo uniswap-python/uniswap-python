@@ -45,3 +45,25 @@ def test_bitmap_documents_skipped_single_bit_words(client_class, left):
     assert "single initialized tick" in (
         inspect.getdoc(client.find_tick_from_bitmap) or ""
     )
+
+
+@pytest.mark.parametrize("client_class", [Uniswap, AsyncUniswap])
+@pytest.mark.parametrize("left,expected", [(False, 0), (True, 300)])
+def test_bitmap_documents_approximate_bounds(client_class, left, expected):
+    client = object.__new__(client_class)
+    pool = Mock()
+    word_range = (-1, 0) if left else (0, 1)
+    if client_class is AsyncUniswap:
+        pool.functions.tickBitmap.return_value.call = AsyncMock(return_value=0b110)
+        result = asyncio.run(
+            client.find_tick_from_bitmap(word_range, pool, 60, 3000, left)
+        )
+    else:
+        pool.functions.tickBitmap.return_value.call.return_value = 0b110
+        result = client.find_tick_from_bitmap(word_range, pool, 60, 3000, left)
+
+    assert result == expected
+    assert result not in (60, 120)
+    assert "approximate scan bound" in (
+        inspect.getdoc(client.find_tick_from_bitmap) or ""
+    )
