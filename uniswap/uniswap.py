@@ -24,9 +24,7 @@ from web3.types import (
 
 from .constants import (
     ETH_ADDRESS,
-    MAX_TICK,
     MAX_UINT_128,
-    MIN_TICK,
     WETH9_ADDRESS,
     _factory_contract_addresses_v1,
     _factory_contract_addresses_v2,
@@ -53,6 +51,7 @@ from .util import (
     _str_to_addr,
     _validate_address,
     chunks,
+    default_tick_range,
     encode_sqrt_ratioX96,
     encode_v3_path,
     is_same_address,
@@ -2063,24 +2062,16 @@ class Uniswap:
                 positions.append(position)
         return positions
 
-    # FIXME: mint call reverting - likely to do w/ passing struct args to contract function call
-    # FIXME: mint call reverting - likely due to handling of token amounts
-
     @supports([3])
     def mint_position(self, pool: Contract, amount0: int, amount1: int) -> HexBytes:
         """
-        Mint a full-range liquidity position (work in progress).
+        Mint a full-range liquidity position.
 
         Approves ``amount0`` of ``token0`` and ``amount1 * 1000`` of ``token1`` to the
-        position manager, then mints with ``MIN_TICK``/``MAX_TICK`` bounds, zero
-        minimum amounts and a 10 minute deadline. The mint is sent through the node
-        (``from`` the client's address, fixed gas limit of 417918), so it needs an
-        account the node can sign for. It also prints the encoded call and the
-        transaction hash.
-
-        .. warning::
-            Unfinished. The source carries FIXMEs reporting that the mint call can
-            revert, and this has not been confirmed resolved.
+        position manager, then mints over the widest tick range the pool's fee tier
+        allows, with zero minimum amounts and a 10 minute deadline. The mint is signed
+        locally and its gas is estimated, like the client's other transactions. It also
+        prints the encoded call and the transaction hash.
 
         :param pool: Pool contract instance.
         :param amount0: Desired amount of ``token0``, in raw token units.
@@ -2092,6 +2083,9 @@ class Uniswap:
         token0 = pool_immutables["token0"]
         token1 = pool_immutables["token1"]
         fee = pool_immutables["fee"]
+
+        # The pool rejects ticks that are not multiples of its tick spacing.
+        tick_lower, tick_upper = default_tick_range(fee)
 
         positionManager = self.nonFungiblePositionManager
 
@@ -2118,8 +2112,8 @@ class Uniswap:
                     "token0": token0,
                     "token1": token1,
                     "fee": fee,
-                    "tickLower": MIN_TICK,
-                    "tickUpper": MAX_TICK,
+                    "tickLower": tick_lower,
+                    "tickUpper": tick_upper,
                     "amount0Desired": amount0,
                     "amount1Desired": amount1,
                     "amount0Min": 0,
@@ -2131,8 +2125,8 @@ class Uniswap:
         )
         print(position)
 
-        multicall = positionManager.functions.multicall([position]).transact(
-            {"from": _addr_to_str(self.address), "gas": Wei(417918)}
+        multicall = self._build_and_send_tx(
+            positionManager.functions.multicall([position])
         )
 
         print(multicall)
