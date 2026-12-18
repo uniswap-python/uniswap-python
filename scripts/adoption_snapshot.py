@@ -844,18 +844,45 @@ def format_summary(snapshots: list[dict]) -> str:
 
     # Traffic: union of stored daily series up to the last complete UTC day.
     lines += ["## GitHub traffic (cumulative)", ""]
-    series_start, _ = _series_bounds(snaps, "clones_daily")
+    # A collection-day row stays partial even after wall-clock time passes.
+    # Only a later snapshot can supply that day's complete traffic count.
+    traffic_snaps = [
+        {
+            **s,
+            "github_traffic": {
+                field: [
+                    row
+                    for row in (s.get("github_traffic") or {}).get(field) or []
+                    if isinstance(row, dict)
+                    and str(row.get("date") or "")[:10] < _snapshot_day(s)
+                ]
+                for field in ("clones_daily", "views_daily")
+            },
+        }
+        for s in snaps
+    ]
+    starts = [
+        start
+        for field in ("clones_daily", "views_daily")
+        for start, _ in [_series_bounds(traffic_snaps, field)]
+        if start is not None
+    ]
+    series_start = min(starts) if starts else None
     end, partial_day = complete_period_end(last_day)
     if series_start is None or end < series_start:
         lines += ["_No daily traffic series stored yet._", ""]
     else:
-        clones = reconstruct_period_counts(snaps, series_start, end, "clones_daily")
-        views = reconstruct_period_counts(snaps, series_start, end, "views_daily")
-        peak_c = _peak_day(snaps, "clones_daily", series_start, end)
-        peak_v = _peak_day(snaps, "views_daily", series_start, end)
+        clones = reconstruct_period_counts(
+            traffic_snaps, series_start, end, "clones_daily"
+        )
+        views = reconstruct_period_counts(
+            traffic_snaps, series_start, end, "views_daily"
+        )
+        peak_c = _peak_day(traffic_snaps, "clones_daily", series_start, end)
+        peak_v = _peak_day(traffic_snaps, "views_daily", series_start, end)
 
         def _avg(r: dict) -> str:
-            if not r["total"] or not r["days_covered"]:
+            if r["total"] is None or not r["days_covered"]:
                 return "N/A"
             return f"{r['total'] / r['days_covered']:.1f}"
 
@@ -864,7 +891,8 @@ def format_summary(snapshots: list[dict]) -> str:
 
         lines += [
             f"Period {series_start} → {end} (earliest stored daily row through "
-            "the last complete UTC day).",
+            "the last complete UTC day). Only rows collected after their UTC day "
+            "ended count toward totals, peaks and coverage.",
             "",
             _md_table(
                 ["Metric", "Total", "Daily avg", "Peak day", "Coverage"],

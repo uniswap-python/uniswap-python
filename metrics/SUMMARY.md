@@ -13,7 +13,7 @@ Generated offline from the committed `metrics/adoption-*.json` files (`python3 s
 
 ## GitHub traffic (cumulative)
 
-Period 2026-09-28 → 2026-12-16 (earliest stored daily row through the last complete UTC day).
+Period 2026-09-28 → 2026-12-16 (earliest stored daily row through the last complete UTC day). Only rows collected after their UTC day ended count toward totals, peaks and coverage.
 
 | Metric | Total | Daily avg | Peak day | Coverage |
 | --- | --- | --- | --- | --- |

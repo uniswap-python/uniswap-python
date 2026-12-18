@@ -299,3 +299,59 @@ def test_summary_cli_empty_dir_fails(
     else:
         raise AssertionError("expected exit 1 for an empty metrics dir")
     assert "no adoption-*.json snapshots" in capsys.readouterr().err
+
+
+def test_summary_preserves_views_without_clones() -> None:
+    snap = _mod()
+    s = _summary_snap("2026-10-05T06:00:00+00:00", 1000, 7, [])
+    s["github_traffic"]["views_daily"] = _daily("2026-10-03", [3, 5])
+    out = snap.format_summary([s])
+    assert "| Views | 8 | 4.0 | 5 (2026-10-04) | 2/2 days |" in out
+    assert "| Clones | N/A | N/A | N/A | 0/2 days |" in out
+
+
+def test_summary_preserves_views_earlier_than_clones() -> None:
+    snap = _mod()
+    s = _summary_snap("2026-10-05T06:00:00+00:00", 1000, 7, _daily("2026-10-04", [2]))
+    s["github_traffic"]["views_daily"] = _daily("2026-10-03", [3, 5])
+    out = snap.format_summary([s])
+    assert "| Views | 8 | 4.0 | 5 (2026-10-04) | 2/2 days |" in out
+    assert "| Clones | 2 | 2.0 | 2 (2026-10-04) | 1/2 days |" in out
+
+
+def test_summary_measured_zero_has_zero_average() -> None:
+    snap = _mod()
+    s = _summary_snap(
+        "2026-10-05T06:00:00+00:00", 1000, 7, _daily("2026-10-03", [0, 0])
+    )
+    out = snap.format_summary([s])
+    for metric in ("Clones", "Views"):
+        assert f"| {metric} | 0 | 0.0 | 0 (2026-10-04) | 2/2 days |" in out
+
+
+def test_summary_cli_excludes_each_snapshots_partial_day(
+    tmp_path: Path, monkeypatch: Any, capsys: Any
+) -> None:
+    import json
+    import sys
+
+    snap = _mod()
+    # The daily workflow collects at 06:00 UTC. No later snapshot completes
+    # 10-05 before it drops out of GitHub's rolling 14-day window.
+    a = _summary_snap(
+        "2026-10-05T06:00:00+00:00", 1000, 7, _daily("2026-10-04", [2, 999])
+    )
+    b = _summary_snap(
+        "2026-10-25T06:00:00+00:00", 1001, 8, _daily("2026-10-24", [3, 888])
+    )
+    for s in (a, b):
+        (tmp_path / f"adoption-{s['snapshot_at'][:10]}.json").write_text(json.dumps(s))
+    # Exact summary-mode invocation used by adoption-snapshot.yml.
+    monkeypatch.setattr(
+        sys, "argv", ["adoption_snapshot.py", "--summary", str(tmp_path)]
+    )
+    snap.main()
+    out = capsys.readouterr().out
+    for metric in ("Clones", "Views"):
+        assert f"| {metric} | 5 | 2.5 | 3 (2026-10-24) | 2/21 days |" in out
+    assert "_Gaps: 2026-10-05," in out
