@@ -3,6 +3,9 @@ Command line interface
 
 uniswap-python provides a basic command line interface named ``unipy``, to let you easier query the chain for things like the current price and token metadata.
 
+For JSON output, balance checks and swap previews, see the :doc:`agent-skill`
+guide for the separate ``uniswap_agent.py`` command.
+
 Example usage
 -------------
 
