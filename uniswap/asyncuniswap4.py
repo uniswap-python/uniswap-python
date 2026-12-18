@@ -2903,7 +2903,6 @@ class AsyncUniswap4:
         :param custom_nonce: Optional. The nonce for the transaction.
         :param route_legacy: Optional. The route for v2 and v3 swaps. Parameter `route` will be ignored if `route_legacy` is provided.
         :param fees_legacy: Optional. The fees for v3 swaps.
-        :param custom_nonce: Optional. The nonce to use for the transaction.
 
         Make a trade by defining the qty of the output token.
         If `route` or `route_legacy` is provided, it will be used for the swap. Otherwise, `swap_pool_key` must be provided for a single hop swap.
