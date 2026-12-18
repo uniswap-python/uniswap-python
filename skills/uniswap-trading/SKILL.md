@@ -15,7 +15,6 @@ passed, and non-testnet chains are refused unless explicitly allowed.
 Use a checkout containing `skills/uniswap-trading/`, then install the library
 from that checkout with `python3 -m pip install .`. The skill files live in the
 repository; installing the Python wheel alone does not install this directory.
-Until merged, use the branch linked from the D3 pull request.
 
 Then:
 

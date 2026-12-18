@@ -1,10 +1,8 @@
 .. image:: _static/logo.png
-  :width: 200
+  :width: 120
   :alt: uniswap-python logo
   :align: center
 
-|
-|
 
 Welcome to uniswap-python's documentation!
 ==========================================
@@ -17,17 +15,19 @@ Welcome to uniswap-python's documentation!
    :alt: Twitter follow
 
 
-.. note:: We're in the process of improving the documentation of the project. You will find some docs here, but there's also some documentation in the `README <https://github.com/uniswap-python/uniswap-python>`_ that you might want to look at.
+Use uniswap-python to get quotes, trade tokens and manage liquidity.
 
-This library lets you easily retrieve prices and make trades on all Uniswap versions.
-
-A good place to start is the :doc:`getting-started` guide.
+* :doc:`getting-started` covers installation and your first Python quote.
+* :doc:`agent-skill` shows how to preview a swap on Sepolia
+  without a wallet and get JSON results from the command line.
+* :doc:`cli` covers prices and token metadata with ``unipy``.
 
 .. toctree::
    :maxdepth: 2
    :caption: Contents:
 
    getting-started
+   agent-skill
    v4
    api
    cli
