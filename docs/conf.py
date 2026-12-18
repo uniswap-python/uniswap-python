@@ -85,3 +85,11 @@ show_navbar_depth = 2
 
 autoclass_content = "both"
 autodoc_member_order = "bysource"
+
+
+def setup(app):
+    sys.path.insert(0, str(app.srcdir))
+    sys.path.insert(0, str(app.srcdir.parent / "skills/uniswap-trading/scripts"))
+    from cli_examples import generate_examples
+
+    app.connect("builder-inited", generate_examples)
