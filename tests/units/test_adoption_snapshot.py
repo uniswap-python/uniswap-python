@@ -2,6 +2,7 @@
 
 No network. The grant D4 report must not subtract two rolling 14-day windows.
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -229,3 +230,128 @@ def test_traffic_daily_series_normalizes_github_payload() -> None:
         {"date": "2026-09-01", "count": 2, "uniques": 1},
         {"date": "2026-09-02", "count": 3, "uniques": 2},
     ]
+
+
+def _summary_snap(
+    at: str, stars: int, last_day: int, clones: List[Dict[str, Any]]
+) -> Dict[str, Any]:
+    snap = _snap(at[:10], clones, clones_14d=sum(r["count"] for r in clones))
+    snap["snapshot_at"] = at
+    snap["github"] = {"stars": stars, "forks": 10, "watchers": 2}
+    snap["pypi"] = {
+        "downloads_last_day": last_day,
+        "downloads_last_week": 70,
+        "downloads_last_month": 300,
+    }
+    return snap
+
+
+def test_summary_unions_traffic_and_sums_pypi_days() -> None:
+    snap = _mod()
+    a = _summary_snap(
+        "2026-10-05T06:00:00+00:00", 1000, 7, _daily("2026-10-01", [1, 2, 3, 4, 5])
+    )
+    # Same-day re-run: only the later snapshot counts for that day.
+    a_rerun = _summary_snap(
+        "2026-10-05T20:00:00+00:00", 1001, 9, _daily("2026-10-01", [1, 2, 3, 4, 6])
+    )
+    b = _summary_snap(
+        "2026-10-07T06:00:00+00:00", 1004, 11, _daily("2026-10-03", [3, 4, 6, 8, 99])
+    )
+
+    daily = snap.pypi_daily_downloads([a, a_rerun, b])
+    # pypistats "last day" is the day before the snapshot.
+    assert daily == {"2026-10-04": 9, "2026-10-06": 11}
+
+    out = snap.format_summary([b, a, a_rerun])
+    assert "Snapshots: **2** daily files, 2026-10-05 → 2026-10-07." in out
+    # The 10-05 re-run (1001 stars) replaces the earlier same-day snapshot.
+    assert "| Stars | 1001 | 1004 | +3 | 1001 | 1004 |" in out
+    # 10-01..10-06 = 1+2+3+4+6+8 = 24; 10-07 is still accumulating and excluded.
+    assert "| Clones | 24 | 4.0 | 8 (2026-10-06) | 6/6 days |" in out
+    assert "2026-10-07 excluded" in out
+    assert "| Downloads on captured days (2026-10-04 → 2026-10-06) | 20 |" in out
+    assert "| Days captured | 2/3 |" in out
+
+
+def test_summary_without_daily_series() -> None:
+    snap = _mod()
+    s = _summary_snap("2026-09-02T06:00:00+00:00", 1011, 19, [])
+    s["github_traffic"] = {"note": "no PAT"}
+    out = snap.format_summary([s])
+    assert "_No daily traffic series stored yet._" in out
+    assert "| Downloads on captured days (2026-09-01 → 2026-09-01) | 19 |" in out
+
+
+def test_summary_cli_empty_dir_fails(
+    tmp_path: Path, monkeypatch: Any, capsys: Any
+) -> None:
+    import sys
+
+    snap = _mod()
+    monkeypatch.setattr(
+        sys, "argv", ["adoption_snapshot.py", "--summary", str(tmp_path)]
+    )
+    try:
+        snap.main()
+    except SystemExit as exc:
+        assert exc.code == 1
+    else:
+        raise AssertionError("expected exit 1 for an empty metrics dir")
+    assert "no adoption-*.json snapshots" in capsys.readouterr().err
+
+
+def test_summary_preserves_views_without_clones() -> None:
+    snap = _mod()
+    s = _summary_snap("2026-10-05T06:00:00+00:00", 1000, 7, [])
+    s["github_traffic"]["views_daily"] = _daily("2026-10-03", [3, 5])
+    out = snap.format_summary([s])
+    assert "| Views | 8 | 4.0 | 5 (2026-10-04) | 2/2 days |" in out
+    assert "| Clones | N/A | N/A | N/A | 0/2 days |" in out
+
+
+def test_summary_preserves_views_earlier_than_clones() -> None:
+    snap = _mod()
+    s = _summary_snap("2026-10-05T06:00:00+00:00", 1000, 7, _daily("2026-10-04", [2]))
+    s["github_traffic"]["views_daily"] = _daily("2026-10-03", [3, 5])
+    out = snap.format_summary([s])
+    assert "| Views | 8 | 4.0 | 5 (2026-10-04) | 2/2 days |" in out
+    assert "| Clones | 2 | 2.0 | 2 (2026-10-04) | 1/2 days |" in out
+
+
+def test_summary_measured_zero_has_zero_average() -> None:
+    snap = _mod()
+    s = _summary_snap(
+        "2026-10-05T06:00:00+00:00", 1000, 7, _daily("2026-10-03", [0, 0])
+    )
+    out = snap.format_summary([s])
+    for metric in ("Clones", "Views"):
+        assert f"| {metric} | 0 | 0.0 | 0 (2026-10-04) | 2/2 days |" in out
+
+
+def test_summary_cli_excludes_each_snapshots_partial_day(
+    tmp_path: Path, monkeypatch: Any, capsys: Any
+) -> None:
+    import json
+    import sys
+
+    snap = _mod()
+    # The daily workflow collects at 06:00 UTC. No later snapshot completes
+    # 10-05 before it drops out of GitHub's rolling 14-day window.
+    a = _summary_snap(
+        "2026-10-05T06:00:00+00:00", 1000, 7, _daily("2026-10-04", [2, 999])
+    )
+    b = _summary_snap(
+        "2026-10-25T06:00:00+00:00", 1001, 8, _daily("2026-10-24", [3, 888])
+    )
+    for s in (a, b):
+        (tmp_path / f"adoption-{s['snapshot_at'][:10]}.json").write_text(json.dumps(s))
+    # Exact summary-mode invocation used by adoption-snapshot.yml.
+    monkeypatch.setattr(
+        sys, "argv", ["adoption_snapshot.py", "--summary", str(tmp_path)]
+    )
+    snap.main()
+    out = capsys.readouterr().out
+    for metric in ("Clones", "Views"):
+        assert f"| {metric} | 5 | 2.5 | 3 (2026-10-24) | 2/21 days |" in out
+    assert "_Gaps: 2026-10-05," in out
