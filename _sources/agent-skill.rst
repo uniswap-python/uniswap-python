@@ -43,14 +43,23 @@ Connect an agent
 * For **other agents**, run the CLI as a subprocess with ``--json``. Read the
   JSON object from standard output and diagnostics from standard error.
 
-Use the Python environment where you installed the library. For example,
-this read-only command quotes 0.001 ETH (10¹⁵ wei) from the repository root.
+JSON examples
+-------------
+
+From the repository root, activate the Python environment where you
+installed the library and select a Sepolia RPC endpoint.
 
 .. code-block:: bash
 
    export PROVIDER=https://ethereum-sepolia-rpc.publicnode.com
-   python3 skills/uniswap-trading/scripts/uniswap_agent.py --json --version 4 \
-       quote ETH USDC 1000000000000000 --fee 3000 --tick-spacing 60
+
+The first command quotes 0.001 ETH (10¹⁵ wei) in USDC. The second previews
+the swap and calculates the minimum output after slippage. These examples
+run the agent CLI with a fixed sample quote during the docs build. Live
+quotes will vary.
+
+.. literalinclude:: _build/agent.txt
+   :language: console
 
 The CLI requires ``--broadcast`` to sign and send a transaction.
 See the `skill instructions <https://github.com/uniswap-python/uniswap-python/blob/master/skills/uniswap-trading/SKILL.md>`_

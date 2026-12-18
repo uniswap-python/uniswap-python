@@ -385,40 +385,44 @@
                   
   <section id="command-line-interface">
 <h1>Command line interface<a class="headerlink" href="#command-line-interface" title="Link to this heading">#</a></h1>
-<p>uniswap-python provides a basic command line interface named <code class="docutils literal notranslate"><span class="pre">unipy</span></code>, to let you easier query the chain for things like the current price and token metadata.</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">unipy</span></code> to get price quotes and inspect token metadata from the terminal.</p>
 <p>For JSON output, balance checks and swap previews, see the <a class="reference internal" href="agent-skill.html"><span class="doc">AI agent skill</span></a>
 guide for the separate <code class="docutils literal notranslate"><span class="pre">uniswap_agent.py</span></code> command.</p>
 <section id="example-usage">
 <h2>Example usage<a class="headerlink" href="#example-usage" title="Link to this heading">#</a></h2>
-<p><strong>Note:</strong> uniswap-python contains a small database of token contract addresses for convenience. You can always provide a contract address in place of a shorthand, and need to do so for all tokens not in the bundled database, or if you’re not on mainnet.</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span><span class="c1"># Get price for 1 WETH quoted in DAI</span>
-$<span class="w"> </span>unipy<span class="w"> </span>price<span class="w"> </span>WETH<span class="w"> </span>DAI
-<span class="m">3350</span>.883387688622
+<p>Set <code class="docutils literal notranslate"><span class="pre">PROVIDER</span></code> to an Ethereum mainnet RPC URL to try these commands.
+Use a token symbol from the built-in database or a contract address.
+The docs build runs <code class="docutils literal notranslate"><span class="pre">unipy</span></code> with fixed sample data. Your quotes will vary.</p>
+<p>Compare the first two commands to see the same quote in DAI and in base
+units (<code class="docutils literal notranslate"><span class="pre">--raw</span></code>). The next examples use a token address, select a fee tier,
+query a v4 pool, and inspect token metadata.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>unipy<span class="w"> </span>--version<span class="w"> </span><span class="m">3</span><span class="w"> </span>price<span class="w"> </span>WETH<span class="w"> </span>DAI
+<span class="go">3125.0</span>
 
-<span class="c1"># Get price for 1 WETH quoted in DAI, skip decimal normalization</span>
-$<span class="w"> </span>unipy<span class="w"> </span>price<span class="w"> </span>--raw<span class="w"> </span>WETH<span class="w"> </span>DAI
-<span class="m">3350883387688622003541</span>
+<span class="gp">$ </span>unipy<span class="w"> </span>--version<span class="w"> </span><span class="m">3</span><span class="w"> </span>price<span class="w"> </span>--raw<span class="w"> </span>WETH<span class="w"> </span>DAI
+<span class="go">3125000000000000000000</span>
 
-<span class="c1"># Get price for 1 WETH quoted in USDT</span>
-$<span class="w"> </span>unipy<span class="w"> </span>price<span class="w"> </span>WETH<span class="w"> </span>0xdac17f958d2ee523a2206206994597c13d831ec7
-<span class="m">3348</span>.128969
+<span class="gp">$ </span>unipy<span class="w"> </span>--version<span class="w"> </span><span class="m">3</span><span class="w"> </span>price<span class="w"> </span>WETH<span class="w"> </span>0xdac17f958d2ee523a2206206994597c13d831ec7
+<span class="go">3124.0</span>
 
-<span class="c1"># Quote from a specific fee tier (here the 0.05% pool)</span>
-$<span class="w"> </span>unipy<span class="w"> </span>price<span class="w"> </span>--fee<span class="w"> </span><span class="m">500</span><span class="w"> </span>ETH<span class="w"> </span>USDC
+<span class="gp">$ </span>unipy<span class="w"> </span>--version<span class="w"> </span><span class="m">3</span><span class="w"> </span>price<span class="w"> </span>--fee<span class="w"> </span><span class="m">500</span><span class="w"> </span>ETH<span class="w"> </span>USDC
+<span class="go">3125.0</span>
 
-<span class="c1"># Quote from Uniswap v4 (pool with the standard tick spacing for --fee, no hooks)</span>
-$<span class="w"> </span>unipy<span class="w"> </span>--version<span class="w"> </span><span class="m">4</span><span class="w"> </span>price<span class="w"> </span>--fee<span class="w"> </span><span class="m">100</span><span class="w"> </span>DAI<span class="w"> </span>USDC
+<span class="gp">$ </span>unipy<span class="w"> </span>--version<span class="w"> </span><span class="m">4</span><span class="w"> </span>price<span class="w"> </span>--fee<span class="w"> </span><span class="m">100</span><span class="w"> </span>DAI<span class="w"> </span>USDC
+<span class="go">0.9999</span>
 
-<span class="c1"># Get token metadata from its ERC20 contract</span>
-$<span class="w"> </span>unipy<span class="w"> </span>token<span class="w"> </span>0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2
-<span class="o">{</span><span class="s1">&#39;name&#39;</span>:<span class="w"> </span><span class="s1">&#39;Wrapped Ether&#39;</span>,<span class="w"> </span><span class="s1">&#39;symbol&#39;</span>:<span class="w"> </span><span class="s1">&#39;WETH&#39;</span>,<span class="w"> </span><span class="s1">&#39;decimals&#39;</span>:<span class="w"> </span><span class="m">18</span><span class="o">}</span>
+<span class="gp">$ </span>unipy<span class="w"> </span>--version<span class="w"> </span><span class="m">3</span><span class="w"> </span>token<span class="w"> </span>0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2
+<span class="go">Token(WETH, &#39;0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2&#39;, 18)</span>
 
-<span class="c1"># List known/hardcoded tokens, with metadata</span>
-$<span class="w"> </span>unipy<span class="w"> </span>tokendb<span class="w"> </span>--metadata
-<span class="o">{</span><span class="s1">&#39;name&#39;</span>:<span class="w"> </span><span class="s1">&#39;Wrapped Ether&#39;</span>,<span class="w"> </span><span class="s1">&#39;symbol&#39;</span>:<span class="w"> </span><span class="s1">&#39;WETH&#39;</span>,<span class="w"> </span><span class="s1">&#39;decimals&#39;</span>:<span class="w"> </span><span class="m">18</span><span class="o">}</span>
-<span class="o">{</span><span class="s1">&#39;name&#39;</span>:<span class="w"> </span><span class="s1">&#39;Dai Stablecoin&#39;</span>,<span class="w"> </span><span class="s1">&#39;symbol&#39;</span>:<span class="w"> </span><span class="s1">&#39;DAI&#39;</span>,<span class="w"> </span><span class="s1">&#39;decimals&#39;</span>:<span class="w"> </span><span class="m">18</span><span class="o">}</span>
-<span class="o">{</span><span class="s1">&#39;name&#39;</span>:<span class="w"> </span><span class="s1">&#39;Wrapped BTC&#39;</span>,<span class="w"> </span><span class="s1">&#39;symbol&#39;</span>:<span class="w"> </span><span class="s1">&#39;WBTC&#39;</span>,<span class="w"> </span><span class="s1">&#39;decimals&#39;</span>:<span class="w"> </span><span class="m">8</span><span class="o">}</span>
-...
+<span class="gp">$ </span>unipy<span class="w"> </span>--version<span class="w"> </span><span class="m">3</span><span class="w"> </span>tokendb<span class="w"> </span>--metadata
+<span class="go">BaseToken(ETH, &#39;0x0000000000000000000000000000000000000000&#39;)</span>
+<span class="go">Token(WETH, b&quot;\xc0*\xaa9\xb2#\xfe\x8d\n\x0e\\O&#39;\xea\xd9\x08&lt;ul\xc2&quot;, 18)</span>
+<span class="go">Token(DAI, b&quot;k\x17Tt\xe8\x90\x94\xc4M\xa9\x8b\x95N\xed\xea\xc4\x95&#39;\x1d\x0f&quot;, 18)</span>
+<span class="go">Token(BAT, b&#39;\r\x87u\xf6HC\x06y\xa7\t\xe9\x8d+\x0c\xb6%\r(\x87\xef&#39;, 18)</span>
+<span class="go">Token(WBTC, b&#39;&quot;`\xfa\xc5\xe5T*w:\xa4O\xbc\xfe\xdf|\x19;\xc2\xc5\x99&#39;, 8)</span>
+<span class="go">Token(UNI, b&#39;\x1f\x98@\xa8]Z\xf5\xbf\x1d\x17b\xf9%\xbd\xad\xdcB\x01\xf9\x84&#39;, 18)</span>
+<span class="go">Token(USDC, b&#39;\xa0\xb8i\x91\xc6!\x8b6\xc1\xd1\x9dJ.\x9e\xb0\xce6\x06\xebH&#39;, 6)</span>
+<span class="go">Token(USDT, b&#39;\xda\xc1\x7f\x95\x8d.\xe5#\xa2 b\x06\x99E\x97\xc1=\x83\x1e\xc7&#39;, 6)</span>
 </pre></div>
 </div>
 </section>

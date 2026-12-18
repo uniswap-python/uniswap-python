@@ -364,6 +364,7 @@
                 <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#try-a-swap-preview">Try a swap preview</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#connect-an-agent">Connect an agent</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#json-examples">JSON examples</a></li>
 </ul>
             </nav>
         </div>
@@ -413,11 +414,53 @@ directory to <code class="docutils literal notranslate"><span class="pre">.claud
 <li><p>For <strong>other agents</strong>, run the CLI as a subprocess with <code class="docutils literal notranslate"><span class="pre">--json</span></code>. Read the
 JSON object from standard output and diagnostics from standard error.</p></li>
 </ul>
-<p>Use the Python environment where you installed the library. For example,
-this read-only command quotes 0.001 ETH (10¹⁵ wei) from the repository root.</p>
+</section>
+<section id="json-examples">
+<h2>JSON examples<a class="headerlink" href="#json-examples" title="Link to this heading">#</a></h2>
+<p>From the repository root, activate the Python environment where you
+installed the library and select a Sepolia RPC endpoint.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">PROVIDER</span><span class="o">=</span>https://ethereum-sepolia-rpc.publicnode.com
-python3<span class="w"> </span>skills/uniswap-trading/scripts/uniswap_agent.py<span class="w"> </span>--json<span class="w"> </span>--version<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="se">\</span>
+</pre></div>
+</div>
+<p>The first command quotes 0.001 ETH (10¹⁵ wei) in USDC. The second previews
+the swap and calculates the minimum output after slippage. These examples
+run the agent CLI with a fixed sample quote during the docs build. Live
+quotes will vary.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>python3<span class="w"> </span>skills/uniswap-trading/scripts/uniswap_agent.py<span class="w"> </span>--json<span class="w"> </span>--version<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>quote<span class="w"> </span>ETH<span class="w"> </span>USDC<span class="w"> </span><span class="m">1000000000000000</span><span class="w"> </span>--fee<span class="w"> </span><span class="m">3000</span><span class="w"> </span>--tick-spacing<span class="w"> </span><span class="m">60</span>
+<span class="go">{</span>
+<span class="go">  &quot;chain_id&quot;: 11155111,</span>
+<span class="go">  &quot;version&quot;: 4,</span>
+<span class="go">  &quot;token_in&quot;: &quot;0x0000000000000000000000000000000000000000&quot;,</span>
+<span class="go">  &quot;token_out&quot;: &quot;0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238&quot;,</span>
+<span class="go">  &quot;qty_in&quot;: 1000000000000000,</span>
+<span class="go">  &quot;amount_out&quot;: 3125000,</span>
+<span class="go">  &quot;decimals_qty_in&quot;: 18,</span>
+<span class="go">  &quot;qty_in_human&quot;: &quot;0.001&quot;,</span>
+<span class="go">  &quot;decimals_amount_out&quot;: 6,</span>
+<span class="go">  &quot;amount_out_human&quot;: &quot;3.125&quot;</span>
+<span class="go">}</span>
+
+<span class="gp">$ </span>python3<span class="w"> </span>skills/uniswap-trading/scripts/uniswap_agent.py<span class="w"> </span>--json<span class="w"> </span>--version<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>swap<span class="w"> </span>ETH<span class="w"> </span>USDC<span class="w"> </span><span class="m">1000000000000000</span><span class="w"> </span>--fee<span class="w"> </span><span class="m">3000</span><span class="w"> </span>--tick-spacing<span class="w"> </span><span class="m">60</span>
+<span class="go">{</span>
+<span class="go">  &quot;chain_id&quot;: 11155111,</span>
+<span class="go">  &quot;version&quot;: 4,</span>
+<span class="go">  &quot;token_in&quot;: &quot;0x0000000000000000000000000000000000000000&quot;,</span>
+<span class="go">  &quot;token_out&quot;: &quot;0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238&quot;,</span>
+<span class="go">  &quot;qty_in&quot;: 1000000000000000,</span>
+<span class="go">  &quot;quoted_out&quot;: 3125000,</span>
+<span class="go">  &quot;min_out&quot;: 3093750,</span>
+<span class="go">  &quot;slippage&quot;: 0.01,</span>
+<span class="go">  &quot;broadcast&quot;: false,</span>
+<span class="go">  &quot;decimals_qty_in&quot;: 18,</span>
+<span class="go">  &quot;qty_in_human&quot;: &quot;0.001&quot;,</span>
+<span class="go">  &quot;decimals_quoted_out&quot;: 6,</span>
+<span class="go">  &quot;quoted_out_human&quot;: &quot;3.125&quot;,</span>
+<span class="go">  &quot;decimals_min_out&quot;: 6,</span>
+<span class="go">  &quot;min_out_human&quot;: &quot;3.09375&quot;,</span>
+<span class="go">  &quot;note&quot;: &quot;dry-run: pass --broadcast to sign and send&quot;</span>
+<span class="go">}</span>
 </pre></div>
 </div>
 <p>The CLI requires <code class="docutils literal notranslate"><span class="pre">--broadcast</span></code> to sign and send a transaction.
@@ -476,6 +519,7 @@ safeguards.</p>
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#try-a-swap-preview">Try a swap preview</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#connect-an-agent">Connect an agent</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#json-examples">JSON examples</a></li>
 </ul>
   </nav></div>
 
