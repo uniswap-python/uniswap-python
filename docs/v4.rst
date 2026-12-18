@@ -6,6 +6,9 @@ All pools live inside a single **PoolManager** singleton; positions are ERC-721
 tokens managed by the **PositionManager**; and every pool is uniquely identified
 by a :class:`~uniswap.types.PoolKey` struct instead of a standalone contract address.
 
+See :doc:`supported-deployments` for network coverage and the
+:ref:`universal-router-routes` example for multi-hop swaps through v2 or v3 pools.
+
 .. contents:: Table of contents
     :local:
     :depth: 2
