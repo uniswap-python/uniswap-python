@@ -1,8 +1,12 @@
 <p align="center">
-  <img width="350" height="350" src="https://user-images.githubusercontent.com/9441295/107376524-d96b5880-6a9e-11eb-9eba-094c439cfb07.png">
+  <img width="180" height="180" src="https://user-images.githubusercontent.com/9441295/107376524-d96b5880-6a9e-11eb-9eba-094c439cfb07.png">
 </p>
 
 # uniswap-python
+
+The unofficial Python client for [Uniswap](https://uniswap.io/).
+
+[Python documentation](https://uniswap-python.com/) · [AI agent skill](https://github.com/uniswap-python/uniswap-python/blob/master/skills/uniswap-trading/README.md) · [Examples](https://uniswap-python.com/examples.html)
 
 [![GitHub Actions](https://github.com/shanefontaine/uniswap-python/workflows/Test/badge.svg)](https://github.com/shanefontaine/uniswap-python/actions)
 [![codecov](https://codecov.io/gh/uniswap-python/uniswap-python/branch/master/graph/badge.svg?token=VHAZHHLFX8)](https://codecov.io/gh/uniswap-python/uniswap-python)
@@ -11,14 +15,21 @@
 [![PyPI](https://img.shields.io/pypi/v/uniswap-python)](https://pypi.org/project/uniswap-python/)
 [![Typechecking: Mypy](http://www.mypy-lang.org/static/mypy_badge.svg)](http://mypy-lang.org/)
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/ambv/black)
-[![GitPOAP Badge](https://public-api.gitpoap.io/v1/repo/uniswap-python/uniswap-python/badge)](https://www.gitpoap.io/gh/uniswap-python/uniswap-python)
 
 [![GitHub Repo stars](https://img.shields.io/github/stars/uniswap-python/uniswap-python?style=social)](https://github.com/uniswap-python/uniswap-python/stargazers)
 [![Twitter Follow](https://img.shields.io/twitter/follow/UniswapPython?label=Follow&style=social)](https://twitter.com/UniswapPython)
 
-The unofficial Python client for [Uniswap](https://uniswap.io/).
+## AI agent skill
 
-Documentation is available at https://uniswap-python.com/
+Use [`uniswap-trading`](https://github.com/uniswap-python/uniswap-python/blob/master/skills/uniswap-trading/SKILL.md) with Claude Code, gptme, or any agent that can run a command and read JSON. Get quotes, check balances, and preview swaps before signing.
+
+Try a Sepolia dry run **without a wallet or private key**. Run this from the repository root after installing the library.
+
+```sh
+DEMO_BROADCAST=0 ./skills/uniswap-trading/demo_sepolia_v4.sh
+```
+
+The demo quotes 0.001 testnet ETH in USDC and prints a swap plan. [Install the skill and try the v2 and v4 demos](https://uniswap-python.com/agent-skill.html).
 
 ## Functionality
 
@@ -81,12 +92,6 @@ Development of this library has been funded by:
 * [Erik Bjäreholt](https://twitter.com/ErikBjare)
 * [@liquid-8](https://github.com/liquid-8)
 * ...and [others](https://github.com/uniswap-python/uniswap-python/graphs/contributors)
-
-Contributors also earn this beautiful [GitPOAP](https://gitpoap.notion.site/What-s-a-GitPOAP-5b085daac4b4429994b5231be028b3d9) for their contributions!
-
-<a href="https://www.gitpoap.io/gh/uniswap-python/uniswap-python">
-  <img src="https://assets.poap.xyz/gitpoap-2022-uniswap-python-contributor-2022-logo-1664825191444.png" width="256px">
-</a>
 
 ## Changelog
 
