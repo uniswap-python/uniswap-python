@@ -409,6 +409,7 @@ class TestUniswap:
             )
         positions_before = client.get_liquidity_positions()
 
+        # The client uses use_estimate_gas=False, but a mint always estimates gas.
         tx = client.mint_position(pool, amount0, amount1)
 
         receipt = client.w3.eth.wait_for_transaction_receipt(

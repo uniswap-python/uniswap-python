@@ -422,6 +422,7 @@ class TestAsyncUniswap:
             )
         positions_before = await client.get_liquidity_positions()
 
+        # The client uses use_estimate_gas=False, but a mint always estimates gas.
         tx = await client.mint_position(pool, amount0, amount1)
 
         receipt = await client.w3.eth.wait_for_transaction_receipt(

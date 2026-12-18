@@ -1757,9 +1757,16 @@ class Uniswap:
         return int(time.time()) + 10 * 60
 
     def _build_and_send_tx(
-        self, function: ContractFunction, tx_params: TxParams | None = None
+        self,
+        function: ContractFunction,
+        tx_params: TxParams | None = None,
+        force_estimate: bool = False,
     ) -> HexBytes:
-        """Build and send a transaction."""
+        """Build and send a transaction.
+
+        ``force_estimate`` estimates gas even when ``use_estimate_gas`` is False, for
+        calls the fixed 900k limit cannot cover (e.g. minting a position).
+        """
         if not tx_params:
             tx_params = self._get_tx_params()
 
@@ -1769,7 +1776,7 @@ class Uniswap:
         # with computed jumps (e.g. Vyper v1 exchange contracts) under Anvil's
         # strict EVM. use_estimate_gas=True for networks like Arbitrum where 500k
         # is not a safe default.
-        if "gas" not in tx_params and not self.use_estimate_gas:
+        if "gas" not in tx_params and not (self.use_estimate_gas or force_estimate):
             tx_params["gas"] = Wei(900_000)
 
         transaction = function.build_transaction(tx_params)
@@ -2067,10 +2074,11 @@ class Uniswap:
         """
         Mint a full-range liquidity position.
 
-        Approves ``amount0`` of ``token0`` and ``amount1 * 1000`` of ``token1`` to the
+        Approves ``amount0`` of ``token0`` and ``amount1`` of ``token1`` to the
         position manager, then mints over the widest tick range the pool's fee tier
         allows, with zero minimum amounts and a 10 minute deadline. The mint is signed
-        locally and its gas is estimated, like the client's other transactions. It also
+        locally and its gas is always estimated, even with ``use_estimate_gas=False``, because
+        a full-range mint needs more than the fixed limit. It also
         prints the encoded call and the transaction hash.
 
         :param pool: Pool contract instance.
@@ -2097,7 +2105,7 @@ class Uniswap:
         self.w3.eth.wait_for_transaction_receipt(tx0, timeout=6000)
 
         approve1 = _load_contract_erc20(self.w3, token1).functions.approve(
-            self.positionManager_addr, amount1 * 1000
+            self.positionManager_addr, amount1
         )
         logger.warning(f"Approving {_addr_to_str(token1)}...")
         tx1 = self._build_and_send_tx(approve1)
@@ -2126,7 +2134,7 @@ class Uniswap:
         print(position)
 
         multicall = self._build_and_send_tx(
-            positionManager.functions.multicall([position])
+            positionManager.functions.multicall([position]), force_estimate=True
         )
 
         print(multicall)
