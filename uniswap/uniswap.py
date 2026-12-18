@@ -99,7 +99,8 @@ class Uniswap:
         :param web3: Can be optionally set to a custom Web3 instance.
         :param version: Which version of the Uniswap contracts to use.
         :param default_slippage: Default slippage for a trade, as a float (0.01 is 1%). WARNING: slippage is untested.
-        :param factory_contract_addr: Can be optionally set to override the address of the factory contract.
+        :param use_estimate_gas: Estimate gas for each transaction (with a 20% margin). If False, use a fixed 900k gas limit. Defaults to True.
+        :param factory_contract_addr: Can be optionally set to override the address of the factory contract (v1 and v2 only; ignored for v3).
         :param router_contract_addr: Can be optionally set to override the address of the router contract (v2 only).
         :param enable_caching: Optionally enables middleware caching RPC method calls.
         """
@@ -1500,6 +1501,18 @@ class Uniswap:
         sqrtPriceLow: float,
         sqrtPriceHigh: float,
     ) -> float:
+        """
+        Amount of ``token0`` held by ``liquidity`` within a tick range, given the current price.
+
+        The current price is clamped into the range. Prices are plain square roots
+        of the price (``1.0001 ** (tick / 2)``), not X96-scaled. The result is in
+        raw token units (not adjusted for decimals).
+
+        :param liquidity: Liquidity of the range.
+        :param sqrtPrice: Square root of the current price.
+        :param sqrtPriceLow: Square root of the price at the lower tick.
+        :param sqrtPriceHigh: Square root of the price at the upper tick.
+        """
         sqrtPrice = max(min(sqrtPrice, sqrtPriceHigh), sqrtPriceLow)
         return liquidity * (sqrtPriceHigh - sqrtPrice) / (sqrtPrice * sqrtPriceHigh)
 
@@ -1510,6 +1523,11 @@ class Uniswap:
         sqrtPriceLow: float,
         sqrtPriceHigh: float,
     ) -> float:
+        """
+        Amount of ``token1`` held by ``liquidity`` within a tick range, given the current price.
+
+        Same arguments and units as :meth:`get_token0_in_pool`.
+        """
         sqrtPrice = max(min(sqrtPrice, sqrtPriceHigh), sqrtPriceLow)
         return liquidity * (sqrtPrice - sqrtPriceLow)
 
@@ -1517,6 +1535,15 @@ class Uniswap:
     def get_max_tick_from_wordpos(
         self, wordPos: int, bitmap: str, tick_spacing: int, fee: int
     ) -> int:
+        """
+        Approximate upper bound of the initialized ticks in a tickBitmap word,
+        not the end of the word's full range.
+
+        :param wordPos: Index of the word in the pool's ``tickBitmap``.
+        :param bitmap: Binary string of the word, as returned by ``bin(word)``. Its length scales the result.
+        :param tick_spacing: Tick spacing of the pool.
+        :param fee: Fee tier of the pool.
+        """
         compressed_tick = wordPos << 8
         _tick = compressed_tick * tick_spacing
         min_tick_in_word = nearest_tick(_tick, fee)
@@ -1527,6 +1554,13 @@ class Uniswap:
     def get_min_tick_from_wordpos(
         self, wordPos: int, tick_spacing: int, fee: int
     ) -> int:
+        """
+        Lower bound of the ticks covered by a tickBitmap word.
+
+        :param wordPos: Index of the word in the pool's ``tickBitmap``.
+        :param tick_spacing: Tick spacing of the pool.
+        :param fee: Fee tier of the pool.
+        """
         compressed_tick = wordPos << 8
         _tick = compressed_tick * tick_spacing
         min_tick_in_word = nearest_tick(_tick, fee)
@@ -1541,6 +1575,21 @@ class Uniswap:
         fee: int,
         left: bool = True,
     ) -> int | bool:
+        """
+        Compute approximate bounds of a pool's initialized tick range using its tickBitmap.
+
+        :param bitmap_spacing: ``(min, max)`` range of word positions to scan.
+        :param pool: Pool contract instance.
+        :param tick_spacing: Tick spacing of the pool.
+        :param fee: Fee tier of the pool.
+        :param left: If True, compute the upper scan bound; otherwise the lower scan bound.
+        :return: An approximate scan bound, not necessarily an initialized tick, or
+            ``False`` if the scan finds no tick.
+
+        .. warning::
+            The current scan skips words with a single initialized tick because it
+            ignores the leading set bit. It can return ``False`` even when such ticks exist.
+        """
         # searching to the left (finding max tick)
         if left:
             min_wordPos = bitmap_spacing[1]
@@ -1585,10 +1634,7 @@ class Uniswap:
         Note: the output of this function may differ from what is returned by the
         UniswapV3 subgraph api (https://github.com/Uniswap/v3-subgraph/issues/74)
 
-        Params
-        ------
-        pool: Contract
-            pool contract instance to find TVL
+        :param pool: Pool contract instance to find TVL for.
         """
         pool_tick_output_types = (
             "uint128",
@@ -1833,15 +1879,9 @@ class Uniswap:
         """
         Calls aggregate() on Uniswap Multicall2 contract
 
-        Params
-        ------
-        encoded_functions : Sequence[Tuple[ChecksumAddress, bytes]]
-            array of tuples containing address of contract and byte-encoded transaction data
-
-        output_types: Sequence[str]
-            array of solidity output types for decoding (e.g. uint256, bool, etc.)
-
-        returns decoded results
+        :param encoded_functions: Tuples of contract address and byte-encoded call data.
+        :param output_types: Solidity output types for decoding (e.g. uint256, bool).
+        :return: The decoded results.
         """
         params = [
             {"target": target, "callData": callData}
@@ -1927,7 +1967,7 @@ class Uniswap:
         """
         Returns an instance of a pool contract for a given token pair and fee.
         Requires pair [token_in, token_out, fee] has a direct pool.
-        Will return 0x0 address if pool does not exist.
+        Raises ``AssertionError`` if the pool does not exist.
         """
 
         assert token_0 != token_1, "Token addresses cannot be the same"
@@ -2028,6 +2068,25 @@ class Uniswap:
 
     @supports([3])
     def mint_position(self, pool: Contract, amount0: int, amount1: int) -> HexBytes:
+        """
+        Mint a full-range liquidity position (work in progress).
+
+        Approves ``amount0`` of ``token0`` and ``amount1 * 1000`` of ``token1`` to the
+        position manager, then mints with ``MIN_TICK``/``MAX_TICK`` bounds, zero
+        minimum amounts and a 10 minute deadline. The mint is sent through the node
+        (``from`` the client's address, fixed gas limit of 417918), so it needs an
+        account the node can sign for. It also prints the encoded call and the
+        transaction hash.
+
+        .. warning::
+            Unfinished. The source carries FIXMEs reporting that the mint call can
+            revert, and this has not been confirmed resolved.
+
+        :param pool: Pool contract instance.
+        :param amount0: Desired amount of ``token0``, in raw token units.
+        :param amount1: Desired amount of ``token1``, in raw token units.
+        :return: Hash of the mint transaction.
+        """
         pool_immutables = self.get_pool_immutables(pool)
 
         token0 = pool_immutables["token0"]
