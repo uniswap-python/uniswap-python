@@ -1,12 +1,12 @@
 {
-  "snapshot_at": "2026-12-18T12:22:21.373859+00:00",
+  "snapshot_at": "2026-12-18T17:10:50.440832+00:00",
   "repo": "uniswap-python/uniswap-python",
   "package": "uniswap-python",
   "github": {
     "stars": 1014,
     "forks": 374,
     "watchers": 21,
-    "open_issues": 69
+    "open_issues": 67
   },
   "github_traffic": {
     "clones_14d": 3388,
