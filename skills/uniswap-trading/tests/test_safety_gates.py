@@ -1,6 +1,8 @@
 """Offline tests for the agent CLI's safety gates and argument surface."""
 
 import importlib.util
+import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -154,6 +156,39 @@ class TestCLI:
         monkeypatch.setenv("PROVIDER", "http://localhost:1")
         monkeypatch.delenv("UNISWAP_AGENT_PRIVATE_KEY", raising=False)
         assert agent.main(["swap", "WETH", "USDC", "1000", "--broadcast"]) == 2
+
+    @pytest.mark.parametrize(
+        "flags,reason",
+        [
+            (["--broadcast"], "UNISWAP_AGENT_PRIVATE_KEY"),
+            (["--slippage", "0.06"], "slippage"),
+        ],
+    )
+    def test_swap_refusal_json(self, flags, reason):
+        """A caller can distinguish a policy refusal from a retryable RPC error."""
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(_SCRIPT),
+                "--json",
+                "--version",
+                "4",
+                "swap",
+                "ETH",
+                "USDC",
+                "1000000000000000",
+                *flags,
+            ],
+            env={"PROVIDER": "http://127.0.0.1:1"},
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        assert result.returncode == 2, result.stderr
+        assert result.stdout == ""
+        error = json.loads(result.stderr)
+        assert error["kind"] == "safety"
+        assert reason in error["error"]
 
 
 class TestTransactionResults:

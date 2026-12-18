@@ -1,12 +1,16 @@
+import json
 import logging
 import os
 import shutil
 import socket
 import subprocess
+import sys
 import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import astuple, dataclass
+from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from web3 import Web3
@@ -257,6 +261,63 @@ def anvil() -> Generator[AnvilInstance, None, None]:
     yield AnvilInstance(f"http://127.0.0.1:{port}", eth_address, eth_privkey)
     p.kill()
     p.wait()
+
+
+@pytest.mark.skipif(
+    current_network not in {"mainnet", "arbitrum"}, reason="CI ETH/USDC forks"
+)
+def test_agent_v4_quote_and_dry_run(anvil: AnvilInstance, web3: Web3):
+    """Run the skill as a subprocess against the same fork for both commands."""
+    root = Path(__file__).resolve().parents[1]
+    script = root / "skills/uniswap-trading/scripts/uniswap_agent.py"
+    # The skill has mainnet aliases. Other networks take explicit addresses.
+    token_out = "USDC" if current_network == "mainnet" else USDC_ADDRESS
+    token_in = "ETH" if current_network == "mainnet" else ETH_ADDRESS
+
+    def run(command: str):
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(script),
+                "--json",
+                "--version",
+                "4",
+                command,
+                token_in,
+                token_out,
+                str(ONE_ETH // 1000),
+                "--fee",
+                str(ETH_USDC_FEE),
+                "--tick-spacing",
+                str(ETH_USDC_TICK_SPACING),
+            ],
+            # Exercise this checkout without inheriting a wallet or public provider.
+            env={"PROVIDER": anvil.provider, "PYTHONPATH": str(root)},
+            capture_output=True,
+            text=True,
+            timeout=90,
+        )
+        assert result.returncode == 0, result.stderr
+        return json.loads(result.stdout)
+
+    block = web3.eth.block_number
+    quote = run("quote")
+    plan = run("swap")
+    assert web3.eth.block_number == block
+    for result in (quote, plan):
+        assert result["chain_id"] == web3.eth.chain_id
+        assert result["version"] == 4
+        assert result["token_in"] == ETH_ADDRESS
+        assert result["token_out"] == USDC_ADDRESS
+        assert result["qty_in"] == ONE_ETH // 1000
+        assert result["qty_in_human"] == "0.001"
+    assert quote["amount_out"] == plan["quoted_out"] > 0
+    assert quote["amount_out_human"] == plan["quoted_out_human"]
+    assert Decimal(quote["amount_out_human"]) * ONE_USDC == quote["amount_out"]
+    assert plan["slippage"] == 0.01
+    assert plan["min_out"] == quote["amount_out"] * 99 // 100
+    assert Decimal(plan["min_out_human"]) * ONE_USDC == plan["min_out"]
+    assert plan["broadcast"] is False
 
 
 @contextmanager
