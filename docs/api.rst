@@ -10,21 +10,45 @@ Uniswap class
    :members:
 
 
+AsyncUniswap class
+------------------
+
+Async version of :class:`~uniswap.Uniswap` with the same methods as coroutines.
+
+.. autoclass:: AsyncUniswap
+   :members:
 
 
 Uniswap4 class
 --------------
-.. automodule:: uniswap.uniswap4
 
 .. autoclass:: Uniswap4
    :members:
 
 
-Pools cache class
------------------
+AsyncUniswap4 class
+-------------------
+
+Async version of :class:`~uniswap.Uniswap4` with the same methods as coroutines.
+
+.. autoclass:: AsyncUniswap4
+   :members:
+
+
+Pools cache classes
+-------------------
 .. automodule:: uniswap.util
 
 .. autoclass:: V4pools
+   :members:
+
+.. autoclass:: AsyncV4pools
+   :members:
+
+Types
+-----
+
+.. automodule:: uniswap.types
    :members:
 
 Token class
@@ -47,3 +71,5 @@ Exceptions
 .. autoexception:: InvalidToken
 
 .. autoexception:: InsufficientBalance
+
+.. autoexception:: InvalidFeeTier

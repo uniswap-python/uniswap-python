@@ -94,7 +94,7 @@ class Uniswap4:
         :param gas_limit: Fixed gas limit for every transaction. Defaults to None, which
             estimates gas per transaction (with a 20% margin). Set it only to override.
         :param gas_price: Cost per unit of gas, in GWei.
-        :param priority_fee: Amount of ETH to pay to the block producers, in GWei. Affects tx position in the block, the bigger value, the higher position is.
+        :param priority_fee: Priority fee (tip) per gas paid to the block producer, in gwei. Affects tx position in the block, the bigger value, the higher position is.
         :param post_merge: True is for post-Merge transations, False for legacy ones.
         """
 
@@ -246,7 +246,7 @@ class Uniswap4:
         delay_interval: int | None = 7,
         approve_position_manager: bool = False,
     ) -> HexBytes:
-        """Approve the router to spend a token on the user's behalf, or set up a permit for the position manager to pull the token from the user's wallet. For ETH, the router can pull from the user's wallet directly, so no approval is necessary.
+        """Approve the router to spend a token on the user's behalf, or set up a permit for the position manager to pull the token from the user's wallet. ETH needs no approval: passing the ETH address raises ``ValueError``.
 
         :param token: The address of the token to approve.
         :param max_approval: Optional. The maximum amount to approve. If not set, will approve a maximum possible amount.
@@ -493,9 +493,9 @@ class Uniswap4:
         tick: int,
     ) -> int:
         """
-        Retrieves the tick bitmap of a pool at a specific tick.
+        Retrieves one 256-bit word of a pool's tick bitmap.
 
-        :param tick: MUST be int16
+        :param tick: The bitmap word position (int16), not a tick index.
         """
         if token0.lower() > token1.lower():
             token1, token0 = token0, token1
@@ -654,10 +654,10 @@ class Uniswap4:
         max_reads: int = 0,
     ) -> tuple[dict, bytes, bool]:
         """
-        Retrieves the total value locked (TVL) of multiple pools in a paged manner.
+        Retrieves the total value locked (TVL) of a pool in a paged manner.
         See https://github.com/Uniswap/v4-periphery/blob/main/src/interfaces/IReservesLens.sol for more details.
 
-        :param pool_key: A list of PoolKey objects representing the pools.
+        :param pool_key: The PoolKey of the pool.
         :param cursor: The cursor for paged retrieval.
         :param custom_provider: The custom provider address, empty string for default.
         :param max_reads: The maximum number of reads to perform using custom provider.
@@ -939,7 +939,7 @@ class Uniswap4:
     def position_manager_get_pool_keys(self, pool_id_trunc: bytes) -> PoolKey:
         """
         :param pool_id_trunc: The truncated ID of the pool, first 25 bytes of common pool_id
-        :returns: The PoolKey class object for a given token ID
+        :returns: The PoolKey of the pool with the given truncated pool ID
         """
         pool_keys_tuple = self.position_manager.functions.poolKeys(pool_id_trunc).call()
         pool_keys: PoolKey = PoolKey(*pool_keys_tuple)
@@ -1418,8 +1418,10 @@ class Uniswap4:
         self, recipient: str, currency: str, amount: int
     ) -> HexBytes:
         """
-        Collects the protocol fees for a given recipient and currency, returning the amount collected
-        This will revert if the contract is unlocked
+        Collects the protocol fees for a given recipient and currency.
+        This will revert if the contract is unlocked.
+
+        :return: The transaction hash.
         """
         function = self.pool_manager.functions.collectProtocolFees(
             recipient, currency, amount
@@ -1929,7 +1931,7 @@ class Uniswap4:
         """
         :param input_token: The token to be sold.
         :param qty: The amount of `input_token` to be sold.
-        :param qtycap: The minimum amount of `output_token` that must be bought for the swap to succeed.
+        :param qtycap: The expected amount of `output_token`, typically a quote. The swap reverts if it receives less than ``(1 - max_slippage) * qtycap``.
         :param output_token: The token to be bought.
         :param fee: The fee for the swap.
         :param tick_spacing: The tick spacing for the swap.
@@ -1939,7 +1941,7 @@ class Uniswap4:
         :param custom_nonce: Optional. The nonce to use for the transaction.
 
         Swaps an exact amount of `input_token` for a minimum amount of `output_token`,
-        reverting if the amount of `output_token` received is less than `qtycap`.
+        reverting if the amount of `output_token` received is below `qtycap` after the `max_slippage` tolerance.
         """
         min_tokens_bought: int = int((1 - self.max_slippage) * qtycap)
 
@@ -2020,13 +2022,13 @@ class Uniswap4:
         """
         :param input_token: The token to be sold.
         :param qty: The amount of `input_token` to be sold.
-        :param qtycap: The minimum amount of `output_token` that must be bought for the swap to succeed.
+        :param qtycap: The expected amount of `output_token`, typically a quote. The swap reverts if it receives less than ``(1 - max_slippage) * qtycap``.
         :param route: The list of PoolKeys representing the path of the swap. The first element should be the pool containing the `input_token` and the last element should be the pool containing the `output_token`.
         :param min_hop_price_x_36: Optional. A list of minimum prices for each hop in the route, expressed as a list of integers.
         :param custom_nonce: Optional. The nonce to use for the transaction.
 
         Swaps an exact amount of `input_token` for a minimum amount of `output_token` through a specified multi-hop route,
-        reverting if the amount of `output_token` received is less than `qtycap`.
+        reverting if the amount of `output_token` received is below `qtycap` after the `max_slippage` tolerance.
         """
         min_tokens_bought: int = int((1 - self.max_slippage) * qtycap)
 
@@ -2107,7 +2109,7 @@ class Uniswap4:
         """
         :param input_token: The token to be sold.
         :param qty: The amount of `input_token` to be sold.
-        :param qtycap: The maximum amount of `output_token` that can be bought for the trade to proceed.
+        :param qtycap: The expected amount of `output_token`, typically a quote. The swap reverts if it receives less than ``(1 - max_slippage) * qtycap``.
         :param output_token: The token to be bought.
         :param route_legacy: The route for the swap.
         :param min_hop_price_x_36: The minimum hop price for the swap.
@@ -2192,6 +2194,16 @@ class Uniswap4:
         min_hop_price_x_36: list[int] = [],
         custom_nonce: Nonce | None = None,
     ) -> HexBytes:
+        """
+        :param input_token: The token to be sold.
+        :param qty: The amount of `input_token` to be sold.
+        :param qtycap: The expected amount of `output_token`, typically a quote. The swap reverts if it receives less than ``(1 - max_slippage) * qtycap``.
+        :param output_token: The token to be bought.
+        :param route_legacy: The route for the swap.
+        :param fees_legacy: The fees for the swap.
+        :param min_hop_price_x_36: The minimum hop price for the swap.
+        :param custom_nonce: The nonce for the transaction.
+        """
         min_tokens_bought: int = int((1 - self.max_slippage) * qtycap)
 
         if len(route_legacy) < 2:
@@ -2279,7 +2291,7 @@ class Uniswap4:
         """
         :param input_token: The token to be sold.
         :param qty: The amount of `output_token` to be bought.
-        :param qtycap: The maximum amount of `input_token` that can be sold for the trade to proceed.
+        :param qtycap: The expected amount of `input_token` to sell, typically a quote. The swap reverts if it needs more than ``(1 + max_slippage) * qtycap``.
         :param output_token: The token to be bought.
         :param fee: The fee for the swap.
         :param tick_spacing: The tick spacing for the swap.
@@ -2382,13 +2394,13 @@ class Uniswap4:
         """
         :param output_token: The token to be bought.
         :param qty: The amount of `output_token` to be bought.
-        :param qtycap: The maximum amount of `input_token` that can be sold for the trade to proceed.
+        :param qtycap: The expected amount of `input_token` to sell, typically a quote. The swap reverts if it needs more than ``(1 + max_slippage) * qtycap``.
         :param route: The route for the swap in reverse order. The first element should be the pool containing `output_token` and the last element should be the pool containing `input_token`.
         :param min_hop_price_x_36: Optional. The minimum price for each hop in the route, expressed as a list of integers.
         :param custom_nonce: Optional. The nonce for the transaction.
 
         Swaps a maximum amount of `input_token` for an exact amount of `output_token` through a specified multi-hop route,
-        reverting if the amount of `input_token` required is more than `qtycap`.
+        reverting if the amount of `input_token` required is above `qtycap` after the `max_slippage` tolerance.
         """
 
         amount_in_max: int = int((1 + self.max_slippage) * qtycap)
@@ -2475,7 +2487,7 @@ class Uniswap4:
         """
         :param input_token: The token to be sold.
         :param qty: The amount of `output_token` to be bought.
-        :param qtycap: The maximum amount of `input_token` that can be sold for the trade to proceed.
+        :param qtycap: The expected amount of `input_token` to sell, typically a quote. The swap reverts if it needs more than ``(1 + max_slippage) * qtycap``.
         :param output_token: The token to be bought.
         :param route_legacy: The route for the swap.
         :param min_hop_price_x_36: The minimum hop price for the swap.
@@ -2573,7 +2585,7 @@ class Uniswap4:
         """
         :param input_token: The token to be sold.
         :param qty: The amount of `output_token` to be bought.
-        :param qtycap: The maximum amount of `input_token` that can be sold for the trade to proceed.
+        :param qtycap: The expected amount of `input_token` to sell, typically a quote. The swap reverts if it needs more than ``(1 + max_slippage) * qtycap``.
         :param output_token: The token to be bought.
         :param route_legacy: The route for the swap.
         :param fees_legacy: The fees for the swap.
@@ -2672,9 +2684,11 @@ class Uniswap4:
         Replaces pending transaction with zero-value ETH transfer
 
         :param address_to: Zero address or any other valid address to which the zero-value transaction will be sent
+        :param gas_price: Gas price (legacy) and max fee per gas (EIP-1559), in gwei.
+        :param priority_fee: Max priority fee per gas, in gwei.
+        :param custom_nonce: Optional. The nonce to use for the transaction.
 
-        Params `gas_price` and `priority_fee` are Gas Price and Max Priority Fee respectively;
-        MUST be at least 20% higher than values the original transaction has.
+        `gas_price` and `priority_fee` MUST be at least 20% higher than the values of the original transaction.
         """
         drop_gas = (
             int(self.gas_limit)
@@ -2746,12 +2760,12 @@ class Uniswap4:
         :param input_token: The token to be sold.
         :param output_token: The token to be bought.
         :param qty: The amount of `input_token` to be sold.
-        :param qtycap: The minimum amount of `output_token` that must be bought for the trade to proceed.
+        :param qtycap: The expected amount of `output_token`, typically a quote. The swap reverts if it receives less than ``(1 - max_slippage) * qtycap``.
         :param swap_pool_key: Optional. The PoolKey for the swap, required if `route` is not provided.
         :param hook_data: Optional. The hook data for the swap. This is only used for single hop swaps and will be ignored if `route` is provided.
         :param route: Optional. The route for the swap. The first element should be the pool containing `input_token` and the last element should be the pool containing `output_token`. If `route` is provided, it will be used for the swap instead of `swap_pool_key`.
         :param custom_nonce: Optional. The nonce for the transaction.
-        :param route_legacy: Optional. The route for v2 and v3 swaps. Parameter`route` will be ignored if `route_legacy` is provided.
+        :param route_legacy: Optional. The route for v2 and v3 swaps. Parameter `route` will be ignored if `route_legacy` is provided.
         :param fees_legacy: Optional. The fees for v3 swaps.
 
         Make a trade by defining the qty of the input token.
@@ -2821,12 +2835,13 @@ class Uniswap4:
         :param input_token: The token to be sold.
         :param output_token: The token to be bought.
         :param qty: The amount of `output_token` to be bought.
-        :param qtycap: The maximum amount of `input_token` that can be sold for the trade to proceed.
+        :param qtycap: The expected amount of `input_token` to sell, typically a quote. The swap reverts if it needs more than ``(1 + max_slippage) * qtycap``.
         :param swap_pool_key: Optional. The PoolKey for the swap, required if `route` is not provided.
         :param hook_data: Optional. The hook data for the swap.
         :param route: Optional. The route for the swap in reverse order. The first element should be the pool containing `output_token` and the last element should be the pool containing `input_token`.
         :param route_legacy: Optional. The route for v2 and v3 swaps. Parameter `route` will be ignored if `route_legacy` is provided.
         :param fees_legacy: Optional. The fees for v3 swaps.
+        :param custom_nonce: Optional. The nonce to use for the transaction.
 
         Make a trade by defining the qty of the output token.
         If `route` is provided, it will be used for the swap. Otherwise, `swap_pool_key` must be provided for a single hop swap.
@@ -2882,19 +2897,21 @@ class Uniswap4:
     # Liquidity management functions
     def get_position_info(self, token_id: int) -> dict:
         """
-                Get information about a liquidity position given its token ID.
-                :return: A dictionary with the following keys:
+        Get information about a liquidity position given its token ID.
 
-        - currency0: The address of the first token in the pool
-        - currency1: The address of the second token in the pool
-        - fee: The fee tier of the pool
-        - tickSpacing: The tick spacing of the pool
-        - hooks: The hooks address of the pool
-        - poolID: The truncated pool ID of the position, which is the first 25 bytes of the full pool ID
-        - tickLower: The lower tick of the position
-        - tickUpper: The upper tick of the position
-        - hasSubscriber: A boolean indicating whether the position has a subscriber
-        - owner: The address of the owner of the position
+        :param token_id: The token ID of the position NFT.
+        :return: A dictionary with the following keys:
+
+            - ``currency0``: The address of the first token in the pool
+            - ``currency1``: The address of the second token in the pool
+            - ``fee``: The fee tier of the pool
+            - ``tickSpacing``: The tick spacing of the pool
+            - ``hooks``: The hooks address of the pool
+            - ``poolID``: The truncated pool ID of the position, which is the first 25 bytes of the full pool ID
+            - ``tickLower``: The lower tick of the position
+            - ``tickUpper``: The upper tick of the position
+            - ``hasSubscriber``: A boolean indicating whether the position has a subscriber
+            - ``owner``: The address of the owner of the position
         """
         position_info = self.position_manager_get_pool_and_position_info(token_id)
 
@@ -3003,10 +3020,11 @@ class Uniswap4:
         :param tick_lower: The lower tick of the position.
         :param tick_upper: The upper tick of the position.
         :param liquidity: The amount of liquidity to mint.
-        :param amount0: The amount of token0 to provide as liquidity.
-        :param amount1: The amount of token1 to provide as liquidity.
-        :param recipient: The address that will receive excessive ETH amounts. If None, it defaults to the caller's address.
+        :param amount0: The maximum amount of token0 to provide (``amount0Max``).
+        :param amount1: The maximum amount of token1 to provide (``amount1Max``).
+        :param recipient: The owner of the minted position NFT; it also receives excess ETH. If None, it defaults to the caller's address.
         :param hook_data: Optional bytes that can be passed to the hooks during the minting.
+        :param custom_nonce: Optional. The nonce to use for the transaction.
         :return: The transaction hash of the minting transaction.
         """
 
@@ -3104,6 +3122,7 @@ class Uniswap4:
         :param liquidity: The amount of liquidity to add to the position.
         :param recipient: The address that will receive excessive ETH amounts. If None, it defaults to the caller's address.
         :param hook_data: Optional bytes that can be passed to the hooks during the liquidity increase.
+        :param custom_nonce: Optional. The nonce to use for the transaction.
         :return: The transaction hash of the liquidity increase transaction.
         """
 
@@ -3189,6 +3208,7 @@ class Uniswap4:
         :param liquidity: The amount of liquidity to remove from the position.
         :param recipient: The address that will receive the withdrawn liquidity. If None, it defaults to the caller's address.
         :param hook_data: Optional bytes that can be passed to the hooks during the liquidity decrease.
+        :param custom_nonce: Optional. The nonce to use for the transaction.
         :return: The transaction hash of the liquidity decrease transaction.
         """
         ether_amount: int = 0
@@ -3249,6 +3269,7 @@ class Uniswap4:
         :param token_id: The token ID of the position for which to collect fees.
         :param recipient: The address that will receive the collected fees. If None, it defaults to the caller's address.
         :param hook_data: Optional bytes that can be passed to the hooks during the fee collection.
+        :param custom_nonce: Optional. The nonce to use for the transaction.
         :return: The transaction hash of the fee collection transaction.
         """
         ether_amount: int = 0
@@ -3313,6 +3334,7 @@ class Uniswap4:
         :param amount1_min: The minimum amount of token1 to receive from burning the position.
         :param recipient: The address that will receive the withdrawn liquidity. If None, it defaults to the caller's address.
         :param hook_data: Optional bytes that can be passed to the hooks during the position burn.
+        :param custom_nonce: Optional. The nonce to use for the transaction.
         :return: The transaction hash of the position burn transaction.
         """
         ether_amount: int = 0
@@ -3479,7 +3501,7 @@ class Uniswap4:
         sqrt_ratio_a_x96: int, sqrt_ratio_b_x96: int, amount0: int
     ) -> int:
         """
-        Helper function to calculate the amount of liquidity that can be provided for a given amount of `token0` and price range defined by `sqrt_  ratio_a_x96` and `sqrt_ratio_b_x96`.
+        Helper function to calculate the amount of liquidity that can be provided for a given amount of `token0` and price range defined by `sqrt_ratio_a_x96` and `sqrt_ratio_b_x96`.
         """
         if sqrt_ratio_a_x96 > sqrt_ratio_b_x96:
             sqrt_ratio_a_x96, sqrt_ratio_b_x96 = sqrt_ratio_b_x96, sqrt_ratio_a_x96
@@ -3651,13 +3673,15 @@ class Uniswap4:
     @staticmethod
     def decode_position_info(position_info: int) -> dict:
         """
+        Decode a packed position-info value from the position manager.
 
-                :return:
-        A dictionary with the following keys:
-        - `tickLower`: The lower tick of the position.
-        - `tickUpper`: The upper tick of the position.
-        - `poolID`: The truncated pool ID of the position, which is the first 25 bytes of the full pool ID.
-        - `hasSubscriber`: A boolean indicating whether the position has a subscriber.
+        :param position_info: The packed position info.
+        :return: A dictionary with the following keys:
+
+            - ``tickLower``: The lower tick of the position.
+            - ``tickUpper``: The upper tick of the position.
+            - ``poolID``: The truncated pool ID of the position, which is the first 25 bytes of the full pool ID.
+            - ``hasSubscriber``: A boolean indicating whether the position has a subscriber.
         """
         tick_lower_offset = 8
         tick_upper_offset = 32
@@ -3807,7 +3831,10 @@ class Uniswap4:
     def get_token_balance(
         self, erc20: AddressLike, return_raw: bool = False
     ) -> Decimal | int:
-        """Get the balance of an ERC20 token for your address."""
+        """Get the balance of an ERC20 token (or ETH) for your address.
+
+        :return: The decimal-adjusted balance as a ``Decimal``, or the raw integer amount if `return_raw` is True.
+        """
         if is_same_address(erc20, ETH_ADDRESS):
             return self.get_balance(return_raw=return_raw)
         contract = _load_contract(self.w3, abi_name="erc20", address=erc20)
@@ -3819,7 +3846,10 @@ class Uniswap4:
         return return_balance
 
     def get_balance(self, return_raw: bool = False) -> Decimal | int:
-        """Get the balance of ETH for your address."""
+        """Get the balance of ETH for your address.
+
+        :return: The balance in ETH as a ``Decimal``, or in wei if `return_raw` is True.
+        """
         balance: int = self.w3.eth.get_balance(self.address)
         return_balance: Decimal = Decimal(balance) / Decimal(10**18)
         if return_raw:

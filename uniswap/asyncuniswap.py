@@ -98,7 +98,8 @@ class AsyncUniswap:
         :param web3: Can be optionally set to a custom Web3 instance.
         :param version: Which version of the Uniswap contracts to use.
         :param default_slippage: Default slippage for a trade, as a float (0.01 is 1%). WARNING: slippage is untested.
-        :param factory_contract_addr: Can be optionally set to override the address of the factory contract.
+        :param use_estimate_gas: Estimate gas for each transaction (with a 20% margin). If False, use a fixed 900k gas limit. Defaults to True.
+        :param factory_contract_addr: Can be optionally set to override the address of the factory contract (v1 and v2 only; ignored for v3).
         :param router_contract_addr: Can be optionally set to override the address of the router contract (v2 only).
         :param enable_caching: Optionally enables middleware caching RPC method calls.
         """
@@ -1617,10 +1618,7 @@ class AsyncUniswap:
         Note: the output of this function may differ from what is returned by the
         UniswapV3 subgraph api (https://github.com/Uniswap/v3-subgraph/issues/74)
 
-        Params
-        ------
-        pool: Contract
-            pool contract instance to find TVL
+        :param pool: Pool contract instance to find TVL for.
         """
         pool_tick_output_types = (
             "uint128",
@@ -1875,15 +1873,9 @@ class AsyncUniswap:
         """
         Calls aggregate() on Uniswap Multicall2 contract
 
-        Params
-        ------
-        encoded_functions : Sequence[Tuple[ChecksumAddress, bytes]]
-            array of tuples containing address of contract and byte-encoded transaction data
-
-        output_types: Sequence[str]
-            array of solidity output types for decoding (e.g. uint256, bool, etc.)
-
-        returns decoded results
+        :param encoded_functions: Tuples of contract address and byte-encoded call data.
+        :param output_types: Solidity output types for decoding (e.g. uint256, bool).
+        :return: The decoded results.
         """
         params = [
             {"target": target, "callData": callData}
@@ -1966,7 +1958,7 @@ class AsyncUniswap:
         """
         Returns an instance of a pool contract for a given token pair and fee.
         Requires pair [token_in, token_out, fee] has a direct pool.
-        Will return 0x0 address if pool does not exist.
+        Raises ``AssertionError`` if the pool does not exist.
         """
 
         assert token_0 != token_1, "Token addresses cannot be the same"

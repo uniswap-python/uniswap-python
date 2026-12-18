@@ -72,7 +72,7 @@ def main(ctx: click.Context, verbose: bool, version: str) -> None:
 )
 @click.option(
     "--quantity",
-    help="Quantity of output tokens to get price of. Falls back to one full unit of the input token by default (10**18 for WETH, for example).",
+    help="Quantity of input tokens (token_in) to get price of. Falls back to one full unit of the input token by default (10**18 for WETH, for example).",
 )
 @click.option(
     "--fee",

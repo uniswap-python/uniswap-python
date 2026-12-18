@@ -11,7 +11,7 @@ logger: Final = logging.getLogger(__name__)
 @enum.unique
 class FeeTier(enum.IntEnum):
     """
-    Available fee tiers represented as 1e-6 percentages (i.e. 0.5% is 5000)
+    Available fee tiers in hundredths of a basis point, i.e. millionths (0.3% is 3000, 0.05% is 500)
 
     V1 supports only 0.3% fee tier.
     V2 supports only 0.3% fee tier.
