@@ -62,8 +62,12 @@ def test_bitmap_documents_approximate_bounds(client_class, left, expected):
         pool.functions.tickBitmap.return_value.call.return_value = 0b110
         result = client.find_tick_from_bitmap(word_range, pool, 60, 3000, left)
 
+    assert result is not False
     assert result == expected
     assert result not in (60, 120)
+    assert "not the end of the word's full range" in (
+        inspect.getdoc(client.get_max_tick_from_wordpos) or ""
+    )
     assert "approximate scan bound" in (
         inspect.getdoc(client.find_tick_from_bitmap) or ""
     )

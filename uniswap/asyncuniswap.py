@@ -1568,7 +1568,8 @@ class AsyncUniswap:
         self, wordPos: int, bitmap: str, tick_spacing: int, fee: int
     ) -> int:
         """
-        Upper bound of the ticks covered by a tickBitmap word.
+        Approximate upper bound of the initialized ticks in a tickBitmap word,
+        not the end of the word's full range.
 
         :param wordPos: Index of the word in the pool's ``tickBitmap``.
         :param bitmap: Binary string of the word, as returned by ``bin(word)``. Its length scales the result.

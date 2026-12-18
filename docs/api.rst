@@ -13,7 +13,8 @@ Uniswap class
 AsyncUniswap class
 ------------------
 
-Async version of :class:`~uniswap.Uniswap` with the same methods as coroutines.
+Async version of :class:`~uniswap.Uniswap`. Network methods are coroutines;
+local helpers, getters and setters remain synchronous.
 
 .. autoclass:: AsyncUniswap
    :members:
@@ -29,7 +30,8 @@ Uniswap4 class
 AsyncUniswap4 class
 -------------------
 
-Async version of :class:`~uniswap.Uniswap4` with the same methods as coroutines.
+Async version of :class:`~uniswap.Uniswap4`. Network methods are coroutines;
+local helpers, getters and setters remain synchronous.
 
 .. autoclass:: AsyncUniswap4
    :members:
