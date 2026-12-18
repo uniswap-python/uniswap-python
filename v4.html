@@ -437,7 +437,7 @@
 <p>Uniswap v4 introduces a fundamentally different architecture from v2 and v3.
 All pools live inside a single <strong>PoolManager</strong> singleton; positions are ERC-721
 tokens managed by the <strong>PositionManager</strong>; and every pool is uniquely identified
-by a <code class="xref py py-class docutils literal notranslate"><span class="pre">PoolKey</span></code> struct instead of a standalone contract address.</p>
+by a <a class="reference internal" href="api.html#uniswap.types.PoolKey" title="uniswap.types.PoolKey"><code class="xref py py-class docutils literal notranslate"><span class="pre">PoolKey</span></code></a> struct instead of a standalone contract address.</p>
 <nav class="contents local" id="table-of-contents">
 <p class="topic-title">Table of contents</p>
 <ul class="simple">
@@ -466,7 +466,7 @@ by a <code class="xref py py-class docutils literal notranslate"><span class="pr
 </nav>
 <section id="the-poolkey">
 <h2><a class="toc-backref" href="#id1" role="doc-backlink">The PoolKey</a><a class="headerlink" href="#the-poolkey" title="Link to this heading">#</a></h2>
-<p>A <code class="xref py py-class docutils literal notranslate"><span class="pre">PoolKey</span></code> is a five-field tuple that uniquely identifies a pool:</p>
+<p>A <a class="reference internal" href="api.html#uniswap.types.PoolKey" title="uniswap.types.PoolKey"><code class="xref py py-class docutils literal notranslate"><span class="pre">PoolKey</span></code></a> is a five-field tuple that uniquely identifies a pool:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">uniswap.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">PoolKey</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">uniswap.constants</span><span class="w"> </span><span class="kn">import</span> <span class="n">ETH_ADDRESS</span><span class="p">,</span> <span class="n">ZERO_HOOK</span>
 
@@ -516,7 +516,7 @@ so that <code class="docutils literal notranslate"><span class="pre">currency0</
 </section>
 <section id="connecting-to-uniswap-v4">
 <h2><a class="toc-backref" href="#id2" role="doc-backlink">Connecting to Uniswap v4</a><a class="headerlink" href="#connecting-to-uniswap-v4" title="Link to this heading">#</a></h2>
-<p>Import <code class="xref py py-class docutils literal notranslate"><span class="pre">Uniswap4</span></code> and provide a wallet address, private key, and
+<p>Import <a class="reference internal" href="api.html#uniswap.Uniswap4" title="uniswap.Uniswap4"><code class="xref py py-class docutils literal notranslate"><span class="pre">Uniswap4</span></code></a> and provide a wallet address, private key, and
 a mainnet Web3 provider. Omit <code class="docutils literal notranslate"><span class="pre">private_key</span></code> for read-only use.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">uniswap</span><span class="w"> </span><span class="kn">import</span> <span class="n">Uniswap4</span>
 
@@ -542,7 +542,7 @@ a mainnet Web3 provider. Omit <code class="docutils literal notranslate"><span c
 </section>
 <section id="getting-the-spot-price">
 <h2><a class="toc-backref" href="#id3" role="doc-backlink">Getting the spot price</a><a class="headerlink" href="#getting-the-spot-price" title="Link to this heading">#</a></h2>
-<p><code class="xref py py-func docutils literal notranslate"><span class="pre">get_token_token_spot_price()</span></code> returns the current price
+<p><a class="reference internal" href="api.html#uniswap.Uniswap4.get_token_token_spot_price" title="uniswap.Uniswap4.get_token_token_spot_price"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_token_token_spot_price()</span></code></a> returns the current price
 of <code class="docutils literal notranslate"><span class="pre">token0</span></code> denominated in <code class="docutils literal notranslate"><span class="pre">token1</span></code>, derived from the pool’s <code class="docutils literal notranslate"><span class="pre">sqrtPriceX96</span></code>
 slot via the v4 StateView contract.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">uniswap.constants</span><span class="w"> </span><span class="kn">import</span> <span class="n">ETH_ADDRESS</span><span class="p">,</span> <span class="n">ZERO_HOOK</span>
@@ -571,7 +571,7 @@ liquidity depth and fees. Use them instead of the spot price whenever you need
 an accurate estimate for a specific trade size.</p>
 <section id="exact-input-how-much-output-do-i-get">
 <h3><a class="toc-backref" href="#id5" role="doc-backlink">Exact input — how much output do I get?</a><a class="headerlink" href="#exact-input-how-much-output-do-i-get" title="Link to this heading">#</a></h3>
-<p><code class="xref py py-func docutils literal notranslate"><span class="pre">get_price_input()</span></code> returns the amount of <code class="docutils literal notranslate"><span class="pre">token1</span></code>
+<p><a class="reference internal" href="api.html#uniswap.Uniswap4.get_price_input" title="uniswap.Uniswap4.get_price_input"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_price_input()</span></code></a> returns the amount of <code class="docutils literal notranslate"><span class="pre">token1</span></code>
 received for a fixed amount of <code class="docutils literal notranslate"><span class="pre">token0</span></code>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">uniswap.constants</span><span class="w"> </span><span class="kn">import</span> <span class="n">ETH_ADDRESS</span>
 
@@ -590,7 +590,7 @@ received for a fixed amount of <code class="docutils literal notranslate"><span 
 </pre></div>
 </div>
 <p>For a 2-hop route (e.g. ETH → USDC → USDT), pass a <code class="docutils literal notranslate"><span class="pre">route</span></code> list of
-<code class="xref py py-class docutils literal notranslate"><span class="pre">PoolKey</span></code> objects instead of <code class="docutils literal notranslate"><span class="pre">fee</span></code>/<code class="docutils literal notranslate"><span class="pre">tick_spacing</span></code>:</p>
+<a class="reference internal" href="api.html#uniswap.types.PoolKey" title="uniswap.types.PoolKey"><code class="xref py py-class docutils literal notranslate"><span class="pre">PoolKey</span></code></a> objects instead of <code class="docutils literal notranslate"><span class="pre">fee</span></code>/<code class="docutils literal notranslate"><span class="pre">tick_spacing</span></code>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">uniswap.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">PoolKey</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">uniswap.constants</span><span class="w"> </span><span class="kn">import</span> <span class="n">ETH_ADDRESS</span><span class="p">,</span> <span class="n">ZERO_HOOK</span>
 
@@ -611,7 +611,7 @@ received for a fixed amount of <code class="docutils literal notranslate"><span 
 </section>
 <section id="exact-output-how-much-input-do-i-need">
 <h3><a class="toc-backref" href="#id6" role="doc-backlink">Exact output — how much input do I need?</a><a class="headerlink" href="#exact-output-how-much-input-do-i-need" title="Link to this heading">#</a></h3>
-<p><code class="xref py py-func docutils literal notranslate"><span class="pre">get_price_output()</span></code> returns the amount of <code class="docutils literal notranslate"><span class="pre">token0</span></code>
+<p><a class="reference internal" href="api.html#uniswap.Uniswap4.get_price_output" title="uniswap.Uniswap4.get_price_output"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_price_output()</span></code></a> returns the amount of <code class="docutils literal notranslate"><span class="pre">token0</span></code>
 required to receive a fixed amount of <code class="docutils literal notranslate"><span class="pre">token1</span></code>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">USDC</span> <span class="o">=</span> <span class="s2">&quot;0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&quot;</span>
 
@@ -630,7 +630,7 @@ required to receive a fixed amount of <code class="docutils literal notranslate"
 </section>
 <section id="estimating-price-impact">
 <h2><a class="toc-backref" href="#id7" role="doc-backlink">Estimating price impact</a><a class="headerlink" href="#estimating-price-impact" title="Link to this heading">#</a></h2>
-<p><code class="xref py py-func docutils literal notranslate"><span class="pre">estimate_price_impact()</span></code> compares the quoted price to
+<p><a class="reference internal" href="api.html#uniswap.Uniswap4.estimate_price_impact" title="uniswap.Uniswap4.estimate_price_impact"><code class="xref py py-func docutils literal notranslate"><span class="pre">estimate_price_impact()</span></code></a> compares the quoted price to
 the pool spot price to estimate slippage.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ONE_ETH</span> <span class="o">=</span> <span class="mi">10</span><span class="o">**</span><span class="mi">18</span>
 
@@ -652,11 +652,11 @@ the pool spot price to estimate slippage.</p>
 <h2><a class="toc-backref" href="#id8" role="doc-backlink">Making a swap</a><a class="headerlink" href="#making-a-swap" title="Link to this heading">#</a></h2>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
-<p>Always verify the expected output (via <code class="xref py py-func docutils literal notranslate"><span class="pre">get_price_input()</span></code>
-or <code class="xref py py-func docutils literal notranslate"><span class="pre">estimate_price_impact()</span></code>) before executing a swap.
+<p>Always verify the expected output (via <a class="reference internal" href="api.html#uniswap.Uniswap4.get_price_input" title="uniswap.Uniswap4.get_price_input"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_price_input()</span></code></a>
+or <a class="reference internal" href="api.html#uniswap.Uniswap4.estimate_price_impact" title="uniswap.Uniswap4.estimate_price_impact"><code class="xref py py-func docutils literal notranslate"><span class="pre">estimate_price_impact()</span></code></a>) before executing a swap.
 Low-liquidity pools can cause large, unexpected losses.</p>
 </div>
-<p><code class="xref py py-func docutils literal notranslate"><span class="pre">make_swap_input()</span></code> executes a swap for a fixed input
+<p><a class="reference internal" href="api.html#uniswap.Uniswap4.make_swap_input" title="uniswap.Uniswap4.make_swap_input"><code class="xref py py-func docutils literal notranslate"><span class="pre">make_swap_input()</span></code></a> executes a swap for a fixed input
 amount. Pass the quoted output as <code class="docutils literal notranslate"><span class="pre">qtycap</span></code>; the client applies its configured
 <code class="docutils literal notranslate"><span class="pre">max_slippage</span></code> tolerance when it builds the transaction.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">uniswap.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">PoolKey</span>
@@ -688,7 +688,7 @@ amount. Pass the quoted output as <code class="docutils literal notranslate"><sp
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Swap mined in block </span><span class="si">{</span><span class="n">receipt</span><span class="p">[</span><span class="s1">&#39;blockNumber&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="xref py py-func docutils literal notranslate"><span class="pre">make_swap_output()</span></code> buys an exact output amount. Pass the
+<p><a class="reference internal" href="api.html#uniswap.Uniswap4.make_swap_output" title="uniswap.Uniswap4.make_swap_output"><code class="xref py py-func docutils literal notranslate"><span class="pre">make_swap_output()</span></code></a> buys an exact output amount. Pass the
 quoted input as <code class="docutils literal notranslate"><span class="pre">qtycap</span></code>; the client applies <code class="docutils literal notranslate"><span class="pre">max_slippage</span></code> to derive the
 maximum input:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Buy exactly 100 USDC; max_slippage is applied to this quoted ETH input</span>
@@ -736,7 +736,7 @@ all pools for a given pair of tokens.</p>
 <p>Uniswap v4 positions are ERC-721 tokens managed by the PositionManager.</p>
 <section id="creating-a-pool">
 <h3><a class="toc-backref" href="#id11" role="doc-backlink">Creating a pool</a><a class="headerlink" href="#creating-a-pool" title="Link to this heading">#</a></h3>
-<p>New pools are created via <code class="xref py py-func docutils literal notranslate"><span class="pre">create_pool()</span></code>, which sets the
+<p>New pools are created via <a class="reference internal" href="api.html#uniswap.Uniswap4.create_pool" title="uniswap.Uniswap4.create_pool"><code class="xref py py-func docutils literal notranslate"><span class="pre">create_pool()</span></code></a>, which sets the
 initial price. The price is expressed as <code class="docutils literal notranslate"><span class="pre">sqrtPriceX96</span></code> (an integer).</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">uniswap.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">PoolKey</span>
@@ -759,7 +759,7 @@ initial price. The price is expressed as <code class="docutils literal notransla
 </section>
 <section id="minting-a-position">
 <h3><a class="toc-backref" href="#id12" role="doc-backlink">Minting a position</a><a class="headerlink" href="#minting-a-position" title="Link to this heading">#</a></h3>
-<p><code class="xref py py-func docutils literal notranslate"><span class="pre">mint_position()</span></code> adds liquidity to a tick range and
+<p><a class="reference internal" href="api.html#uniswap.Uniswap4.mint_position" title="uniswap.Uniswap4.mint_position"><code class="xref py py-func docutils literal notranslate"><span class="pre">mint_position()</span></code></a> adds liquidity to a tick range and
 returns an ERC-721 NFT representing the position.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ONE_ETH</span> <span class="o">=</span> <span class="mi">10</span><span class="o">**</span><span class="mi">18</span>
 
