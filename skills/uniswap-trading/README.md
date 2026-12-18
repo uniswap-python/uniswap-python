@@ -140,9 +140,19 @@ python3 -m pytest skills/uniswap-trading/tests/ -q
 
 The offline tests cover safety gates, CLI results, exact amount formatting,
 the real v4 calldata minimum, v4 raw balances, and both demos' actual CLI
-invocations. The
-repository's default pytest discovery includes these tests. The demo additionally
-needs the live or forked contract state described above.
+invocations. They also check that the CLI reports a missing broadcast key or
+excessive slippage as a JSON safety error on stderr with exit code 2.
+
+The v4 CI jobs run the CLI against local Anvil forks of Ethereum and Arbitrum.
+The test requests a quote, previews the same swap and checks the amounts,
+slippage minimum and unchanged block height. The subprocess gets only the
+local provider and the path to this checkout. To run it from the repository
+root, install Anvil and set `PROVIDER` to a mainnet RPC endpoint, then run
+
+```bash
+NETWORK=mainnet UNISWAP_VERSION=4 python3 -m pytest -q \
+  tests/test_uniswap4.py::test_agent_v4_quote_and_dry_run
+```
 
 Prior dogfood (2026-08-27): Gordon installed the skill and verified mainnet
 v3/v4 and Polygon v3 quoting. His corrections are included: human-readable
