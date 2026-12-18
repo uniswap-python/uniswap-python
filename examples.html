@@ -202,7 +202,10 @@
 <li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="cli.html">Command line interface</a></li>
 <li class="toctree-l1 current active"><a class="current reference internal" href="#">Examples</a></li>
-<li class="toctree-l1"><a class="reference internal" href="supported-deployments.html">Supported deployments</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="supported-deployments.html">Supported deployments</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="tests.html">Cross-chain tests</a></li>
+</ul>
+</details></li>
 </ul>
 
     </div>
@@ -410,14 +413,15 @@
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#uniswap-v3">Uniswap v3</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">Initialization</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#initialize-the-v3-client">Initialize the v3 client</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fee-tiers">Fee tiers</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">Getting prices</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">Making swaps</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">Multi-hop swaps</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#getting-v3-prices">Getting v3 prices</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#making-v3-swaps">Making v3 swaps</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#multi-hop-swaps-on-v3">Multi-hop swaps on v3</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#liquidity-management-v3">Liquidity management (v3)</a></li>
 </ul>
 </li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#uniswap-v4-client-with-universalrouter">Uniswap v4 client with UniversalRouter</a></li>
 </ul>
             </nav>
         </div>
@@ -431,38 +435,36 @@
                   
   <section id="examples">
 <h1>Examples<a class="headerlink" href="#examples" title="Link to this heading">#</a></h1>
-<p>This page shows common usage patterns for Uniswap v2 and v3. For v4 examples,
-see the dedicated <a class="reference internal" href="v4.html"><span class="doc">Uniswap v4</span></a> guide.</p>
-<p>The code snippets here mirror the <a class="reference external" href="https://github.com/uniswap-python/uniswap-python/tree/master/tests">test suite</a>, which
-runs every example against a live mainnet fork using
-<a class="reference external" href="https://book.getfoundry.sh/anvil/">Anvil</a>.</p>
+<p>For v4 pools, see the <a class="reference internal" href="v4.html"><span class="doc">Uniswap v4</span></a> guide. For a v4 client trading through
+v2 or v3 pools, see <a class="reference internal" href="#universal-router-routes"><span class="std std-ref">Uniswap v4 client with UniversalRouter</span></a> below.</p>
 <nav class="contents local" id="table-of-contents">
 <p class="topic-title">Table of contents</p>
 <ul class="simple">
-<li><p><a class="reference internal" href="#uniswap-v2" id="id5">Uniswap v2</a></p>
+<li><p><a class="reference internal" href="#uniswap-v2" id="id1">Uniswap v2</a></p>
 <ul>
-<li><p><a class="reference internal" href="#initialization" id="id6">Initialization</a></p></li>
-<li><p><a class="reference internal" href="#getting-prices" id="id7">Getting prices</a></p></li>
-<li><p><a class="reference internal" href="#making-swaps" id="id8">Making swaps</a></p></li>
-<li><p><a class="reference internal" href="#multi-hop-swaps" id="id9">Multi-hop swaps</a></p></li>
+<li><p><a class="reference internal" href="#initialization" id="id2">Initialization</a></p></li>
+<li><p><a class="reference internal" href="#getting-prices" id="id3">Getting prices</a></p></li>
+<li><p><a class="reference internal" href="#making-swaps" id="id4">Making swaps</a></p></li>
+<li><p><a class="reference internal" href="#multi-hop-swaps" id="id5">Multi-hop swaps</a></p></li>
 </ul>
 </li>
-<li><p><a class="reference internal" href="#uniswap-v3" id="id10">Uniswap v3</a></p>
+<li><p><a class="reference internal" href="#uniswap-v3" id="id6">Uniswap v3</a></p>
 <ul>
-<li><p><a class="reference internal" href="#id1" id="id11">Initialization</a></p></li>
-<li><p><a class="reference internal" href="#fee-tiers" id="id12">Fee tiers</a></p></li>
-<li><p><a class="reference internal" href="#id2" id="id13">Getting prices</a></p></li>
-<li><p><a class="reference internal" href="#id3" id="id14">Making swaps</a></p></li>
-<li><p><a class="reference internal" href="#id4" id="id15">Multi-hop swaps</a></p></li>
-<li><p><a class="reference internal" href="#liquidity-management-v3" id="id16">Liquidity management (v3)</a></p></li>
+<li><p><a class="reference internal" href="#initialize-the-v3-client" id="id7">Initialize the v3 client</a></p></li>
+<li><p><a class="reference internal" href="#fee-tiers" id="id8">Fee tiers</a></p></li>
+<li><p><a class="reference internal" href="#getting-v3-prices" id="id9">Getting v3 prices</a></p></li>
+<li><p><a class="reference internal" href="#making-v3-swaps" id="id10">Making v3 swaps</a></p></li>
+<li><p><a class="reference internal" href="#multi-hop-swaps-on-v3" id="id11">Multi-hop swaps on v3</a></p></li>
+<li><p><a class="reference internal" href="#liquidity-management-v3" id="id12">Liquidity management (v3)</a></p></li>
 </ul>
 </li>
+<li><p><a class="reference internal" href="#uniswap-v4-client-with-universalrouter" id="id13">Uniswap v4 client with UniversalRouter</a></p></li>
 </ul>
 </nav>
 <section id="uniswap-v2">
-<h2><a class="toc-backref" href="#id5" role="doc-backlink">Uniswap v2</a><a class="headerlink" href="#uniswap-v2" title="Link to this heading">#</a></h2>
+<h2><a class="toc-backref" href="#id1" role="doc-backlink">Uniswap v2</a><a class="headerlink" href="#uniswap-v2" title="Link to this heading">#</a></h2>
 <section id="initialization">
-<h3><a class="toc-backref" href="#id6" role="doc-backlink">Initialization</a><a class="headerlink" href="#initialization" title="Link to this heading">#</a></h3>
+<h3><a class="toc-backref" href="#id2" role="doc-backlink">Initialization</a><a class="headerlink" href="#initialization" title="Link to this heading">#</a></h3>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">uniswap</span><span class="w"> </span><span class="kn">import</span> <span class="n">Uniswap</span>
 
 <span class="n">ETH</span> <span class="o">=</span> <span class="s2">&quot;0x0000000000000000000000000000000000000000&quot;</span>
@@ -479,7 +481,7 @@ runs every example against a live mainnet fork using
 </div>
 </section>
 <section id="getting-prices">
-<h3><a class="toc-backref" href="#id7" role="doc-backlink">Getting prices</a><a class="headerlink" href="#getting-prices" title="Link to this heading">#</a></h3>
+<h3><a class="toc-backref" href="#id3" role="doc-backlink">Getting prices</a><a class="headerlink" href="#getting-prices" title="Link to this heading">#</a></h3>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ONE_ETH</span> <span class="o">=</span> <span class="mi">10</span><span class="o">**</span><span class="mi">18</span>
 
 <span class="c1"># How much USDC do I get for 1 ETH?</span>
@@ -493,7 +495,7 @@ runs every example against a live mainnet fork using
 </div>
 </section>
 <section id="making-swaps">
-<h3><a class="toc-backref" href="#id8" role="doc-backlink">Making swaps</a><a class="headerlink" href="#making-swaps" title="Link to this heading">#</a></h3>
+<h3><a class="toc-backref" href="#id4" role="doc-backlink">Making swaps</a><a class="headerlink" href="#making-swaps" title="Link to this heading">#</a></h3>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Sell 0.1 ETH, receive USDC (exact input)</span>
 <span class="n">tx</span> <span class="o">=</span> <span class="n">uni</span><span class="o">.</span><span class="n">make_trade</span><span class="p">(</span><span class="n">ETH</span><span class="p">,</span> <span class="n">USDC</span><span class="p">,</span> <span class="n">ONE_ETH</span> <span class="o">//</span> <span class="mi">10</span><span class="p">)</span>
 
@@ -506,23 +508,26 @@ runs every example against a live mainnet fork using
 </div>
 </section>
 <section id="multi-hop-swaps">
-<h3><a class="toc-backref" href="#id9" role="doc-backlink">Multi-hop swaps</a><a class="headerlink" href="#multi-hop-swaps" title="Link to this heading">#</a></h3>
-<p>For pairs without a direct v2 pool, route through an intermediate token:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">WBTC</span> <span class="o">=</span> <span class="s2">&quot;0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599&quot;</span>
+<h3><a class="toc-backref" href="#id5" role="doc-backlink">Multi-hop swaps</a><a class="headerlink" href="#multi-hop-swaps" title="Link to this heading">#</a></h3>
+<p>To quote a two-hop v2 trade, include the intermediate token in <code class="docutils literal notranslate"><span class="pre">route</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">uniswap.constants</span><span class="w"> </span><span class="kn">import</span> <span class="n">WETH9_ADDRESS</span>
 
-<span class="c1"># ETH → WBTC (routed automatically through WETH by the v2 router)</span>
-<span class="n">wbtc_out</span> <span class="o">=</span> <span class="n">uni</span><span class="o">.</span><span class="n">get_price_input</span><span class="p">(</span><span class="n">ETH</span><span class="p">,</span> <span class="n">WBTC</span><span class="p">,</span> <span class="n">ONE_ETH</span> <span class="o">//</span> <span class="mi">10</span><span class="p">)</span>
-<span class="n">tx</span> <span class="o">=</span> <span class="n">uni</span><span class="o">.</span><span class="n">make_trade</span><span class="p">(</span><span class="n">ETH</span><span class="p">,</span> <span class="n">WBTC</span><span class="p">,</span> <span class="n">ONE_ETH</span> <span class="o">//</span> <span class="mi">10</span><span class="p">)</span>
+<span class="n">WBTC</span> <span class="o">=</span> <span class="s2">&quot;0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599&quot;</span>
+
+<span class="c1"># ETH → USDC → WBTC</span>
+<span class="n">wbtc_out</span> <span class="o">=</span> <span class="n">uni</span><span class="o">.</span><span class="n">get_price_input</span><span class="p">(</span>
+    <span class="n">ETH</span><span class="p">,</span> <span class="n">WBTC</span><span class="p">,</span> <span class="n">ONE_ETH</span> <span class="o">//</span> <span class="mi">10</span><span class="p">,</span> <span class="n">route</span><span class="o">=</span><span class="p">[</span><span class="n">WETH9_ADDRESS</span><span class="p">,</span> <span class="n">USDC</span><span class="p">,</span> <span class="n">WBTC</span><span class="p">],</span>
+<span class="p">)</span>
 </pre></div>
 </div>
 </section>
 </section>
 <section id="uniswap-v3">
-<h2><a class="toc-backref" href="#id10" role="doc-backlink">Uniswap v3</a><a class="headerlink" href="#uniswap-v3" title="Link to this heading">#</a></h2>
+<h2><a class="toc-backref" href="#id6" role="doc-backlink">Uniswap v3</a><a class="headerlink" href="#uniswap-v3" title="Link to this heading">#</a></h2>
 <p>v3 adds concentrated liquidity pools at multiple fee tiers. Always specify
 <code class="docutils literal notranslate"><span class="pre">fee</span></code> to select the pool — the right tier depends on the pair’s volatility.</p>
-<section id="id1">
-<h3><a class="toc-backref" href="#id11" role="doc-backlink">Initialization</a><a class="headerlink" href="#id1" title="Link to this heading">#</a></h3>
+<section id="initialize-the-v3-client">
+<h3><a class="toc-backref" href="#id7" role="doc-backlink">Initialize the v3 client</a><a class="headerlink" href="#initialize-the-v3-client" title="Link to this heading">#</a></h3>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">uniswap</span><span class="w"> </span><span class="kn">import</span> <span class="n">Uniswap</span>
 
 <span class="n">ETH</span> <span class="o">=</span> <span class="s2">&quot;0x0000000000000000000000000000000000000000&quot;</span>
@@ -540,7 +545,7 @@ runs every example against a live mainnet fork using
 </div>
 </section>
 <section id="fee-tiers">
-<h3><a class="toc-backref" href="#id12" role="doc-backlink">Fee tiers</a><a class="headerlink" href="#fee-tiers" title="Link to this heading">#</a></h3>
+<h3><a class="toc-backref" href="#id8" role="doc-backlink">Fee tiers</a><a class="headerlink" href="#fee-tiers" title="Link to this heading">#</a></h3>
 <p>Common v3 fee tiers:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">500</span></code> — 0.05% (stablecoin pairs, e.g. USDC/USDT)</p></li>
@@ -548,8 +553,8 @@ runs every example against a live mainnet fork using
 <li><p><code class="docutils literal notranslate"><span class="pre">10000</span></code> — 1.00% (exotic/volatile pairs)</p></li>
 </ul>
 </section>
-<section id="id2">
-<h3><a class="toc-backref" href="#id13" role="doc-backlink">Getting prices</a><a class="headerlink" href="#id2" title="Link to this heading">#</a></h3>
+<section id="getting-v3-prices">
+<h3><a class="toc-backref" href="#id9" role="doc-backlink">Getting v3 prices</a><a class="headerlink" href="#getting-v3-prices" title="Link to this heading">#</a></h3>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ONE_ETH</span> <span class="o">=</span> <span class="mi">10</span><span class="o">**</span><span class="mi">18</span>
 
 <span class="c1"># Quote using the 0.30% ETH/USDC pool</span>
@@ -565,8 +570,8 @@ runs every example against a live mainnet fork using
 </pre></div>
 </div>
 </section>
-<section id="id3">
-<h3><a class="toc-backref" href="#id14" role="doc-backlink">Making swaps</a><a class="headerlink" href="#id3" title="Link to this heading">#</a></h3>
+<section id="making-v3-swaps">
+<h3><a class="toc-backref" href="#id10" role="doc-backlink">Making v3 swaps</a><a class="headerlink" href="#making-v3-swaps" title="Link to this heading">#</a></h3>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Sell 0.1 ETH for USDC via the 0.05% pool</span>
 <span class="n">tx</span> <span class="o">=</span> <span class="n">uni</span><span class="o">.</span><span class="n">make_trade</span><span class="p">(</span><span class="n">ETH</span><span class="p">,</span> <span class="n">USDC</span><span class="p">,</span> <span class="n">ONE_ETH</span> <span class="o">//</span> <span class="mi">10</span><span class="p">,</span> <span class="n">fee</span><span class="o">=</span><span class="mi">500</span><span class="p">)</span>
 
@@ -575,27 +580,15 @@ runs every example against a live mainnet fork using
 </pre></div>
 </div>
 </section>
-<section id="id4">
-<h3><a class="toc-backref" href="#id15" role="doc-backlink">Multi-hop swaps</a><a class="headerlink" href="#id4" title="Link to this heading">#</a></h3>
-<p>The v3 client does not expose a multi-hop path parameter in <code class="docutils literal notranslate"><span class="pre">make_trade</span></code>.
-For pairs without a direct pool, execute two single-hop trades in sequence.
-Wait for the first transaction and use the wallet’s confirmed balance increase,
-not its quote, as the second hop’s input:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">DAI</span> <span class="o">=</span> <span class="s2">&quot;0x6B175474E89094C44Da98b954EedeAC495271d0F&quot;</span>
-
-<span class="c1"># ETH → USDC (first hop, 0.05% pool)</span>
-<span class="n">usdc_before</span> <span class="o">=</span> <span class="n">uni</span><span class="o">.</span><span class="n">get_token_balance</span><span class="p">(</span><span class="n">USDC</span><span class="p">)</span>
-<span class="n">tx1</span> <span class="o">=</span> <span class="n">uni</span><span class="o">.</span><span class="n">make_trade</span><span class="p">(</span><span class="n">ETH</span><span class="p">,</span> <span class="n">USDC</span><span class="p">,</span> <span class="n">ONE_ETH</span> <span class="o">//</span> <span class="mi">10</span><span class="p">,</span> <span class="n">fee</span><span class="o">=</span><span class="mi">500</span><span class="p">)</span>
-<span class="n">uni</span><span class="o">.</span><span class="n">w3</span><span class="o">.</span><span class="n">eth</span><span class="o">.</span><span class="n">wait_for_transaction_receipt</span><span class="p">(</span><span class="n">tx1</span><span class="p">)</span>
-<span class="n">usdc_received</span> <span class="o">=</span> <span class="n">uni</span><span class="o">.</span><span class="n">get_token_balance</span><span class="p">(</span><span class="n">USDC</span><span class="p">)</span> <span class="o">-</span> <span class="n">usdc_before</span>
-
-<span class="c1"># USDC → DAI (second hop, 0.01% stable pool)</span>
-<span class="n">tx2</span> <span class="o">=</span> <span class="n">uni</span><span class="o">.</span><span class="n">make_trade</span><span class="p">(</span><span class="n">USDC</span><span class="p">,</span> <span class="n">DAI</span><span class="p">,</span> <span class="n">usdc_received</span><span class="p">,</span> <span class="n">fee</span><span class="o">=</span><span class="mi">100</span><span class="p">)</span>
-</pre></div>
-</div>
+<section id="multi-hop-swaps-on-v3">
+<h3><a class="toc-backref" href="#id11" role="doc-backlink">Multi-hop swaps on v3</a><a class="headerlink" href="#multi-hop-swaps-on-v3" title="Link to this heading">#</a></h3>
+<p>For a custom v3 quote, pass the token path in <code class="docutils literal notranslate"><span class="pre">route</span></code> and one fee per
+hop in <code class="docutils literal notranslate"><span class="pre">fees</span></code>. The client also requires the <code class="docutils literal notranslate"><span class="pre">fee</span></code> argument. See the
+<a class="reference internal" href="#universal-router-routes"><span class="std std-ref">Uniswap v4 client with UniversalRouter</span></a> example for an ETH → USDC → DAI quote
+and a swap through both pools in one transaction.</p>
 </section>
 <section id="liquidity-management-v3">
-<h3><a class="toc-backref" href="#id16" role="doc-backlink">Liquidity management (v3)</a><a class="headerlink" href="#liquidity-management-v3" title="Link to this heading">#</a></h3>
+<h3><a class="toc-backref" href="#id12" role="doc-backlink">Liquidity management (v3)</a><a class="headerlink" href="#liquidity-management-v3" title="Link to this heading">#</a></h3>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">uniswap.util</span><span class="w"> </span><span class="kn">import</span> <span class="n">default_tick_range</span>
 
 <span class="n">ETH</span> <span class="o">=</span> <span class="s2">&quot;0x0000000000000000000000000000000000000000&quot;</span>
@@ -628,6 +621,46 @@ not its quote, as the second hop’s input:</p>
 </pre></div>
 </div>
 </section>
+</section>
+<section id="uniswap-v4-client-with-universalrouter">
+<span id="universal-router-routes"></span><h2><a class="toc-backref" href="#id13" role="doc-backlink">Uniswap v4 client with UniversalRouter</a><a class="headerlink" href="#uniswap-v4-client-with-universalrouter" title="Link to this heading">#</a></h2>
+<p>Use <a class="reference internal" href="api.html#uniswap.Uniswap4.make_swap_input" title="uniswap.Uniswap4.make_swap_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">make_swap_input()</span></code></a> to swap ETH → USDC → DAI in
+one transaction on Ethereum mainnet. Pass the token path in <code class="docutils literal notranslate"><span class="pre">route_legacy</span></code>.
+Choose either v2 or v3 for both hops.
+For v2, omit <code class="docutils literal notranslate"><span class="pre">fees_legacy</span></code> or set it to <code class="docutils literal notranslate"><span class="pre">None</span></code>. For v3, pass one fee
+per hop (500 for 0.05%, 100 for 0.01%). For native v4 pools, use
+<code class="docutils literal notranslate"><span class="pre">route</span></code> with <a class="reference internal" href="api.html#uniswap.types.PoolKey" title="uniswap.types.PoolKey"><code class="xref py py-class docutils literal notranslate"><span class="pre">PoolKey</span></code></a> objects instead.</p>
+<p>Set <code class="docutils literal notranslate"><span class="pre">PROVIDER</span></code> to a mainnet RPC URL. This example only quotes the trade.
+The quote uses WETH in the pool path. The swap uses the native ETH address
+so the router wraps the input.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">uniswap</span><span class="w"> </span><span class="kn">import</span> <span class="n">Uniswap</span><span class="p">,</span> <span class="n">Uniswap4</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">uniswap.constants</span><span class="w"> </span><span class="kn">import</span> <span class="n">ETH_ADDRESS</span><span class="p">,</span> <span class="n">WETH9_ADDRESS</span>
+
+<span class="n">USDC</span> <span class="o">=</span> <span class="s2">&quot;0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&quot;</span>
+<span class="n">DAI</span> <span class="o">=</span> <span class="s2">&quot;0x6B175474E89094C44Da98b954EedeAC495271d0F&quot;</span>
+<span class="n">qty</span> <span class="o">=</span> <span class="mi">10</span><span class="o">**</span><span class="mi">16</span>  <span class="c1"># 0.01 ETH in wei</span>
+<span class="n">version</span> <span class="o">=</span> <span class="mi">3</span>  <span class="c1"># change to 2 for v2 pools</span>
+<span class="n">fees</span> <span class="o">=</span> <span class="p">[</span><span class="mi">500</span><span class="p">,</span> <span class="mi">100</span><span class="p">]</span> <span class="k">if</span> <span class="n">version</span> <span class="o">==</span> <span class="mi">3</span> <span class="k">else</span> <span class="kc">None</span>
+<span class="n">quoter</span> <span class="o">=</span> <span class="n">Uniswap</span><span class="p">(</span><span class="n">address</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">private_key</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">version</span><span class="o">=</span><span class="n">version</span><span class="p">)</span>
+<span class="n">expected</span> <span class="o">=</span> <span class="n">quoter</span><span class="o">.</span><span class="n">get_price_input</span><span class="p">(</span>
+    <span class="n">ETH_ADDRESS</span><span class="p">,</span> <span class="n">DAI</span><span class="p">,</span> <span class="n">qty</span><span class="p">,</span> <span class="n">route</span><span class="o">=</span><span class="p">[</span><span class="n">WETH9_ADDRESS</span><span class="p">,</span> <span class="n">USDC</span><span class="p">,</span> <span class="n">DAI</span><span class="p">],</span>
+    <span class="n">fee</span><span class="o">=</span><span class="n">fees</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">fees</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span> <span class="n">fees</span><span class="o">=</span><span class="n">fees</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Expected DAI in base units:&quot;</span><span class="p">,</span> <span class="n">expected</span><span class="p">)</span>
+
+<span class="c1"># With a funded, signing Uniswap4 client on the same network:</span>
+<span class="c1"># uni4 = Uniswap4(address=address, private_key=private_key)</span>
+<span class="c1"># tx = uni4.make_swap_input(</span>
+<span class="c1">#     ETH_ADDRESS, DAI, qty, qtycap=expected,</span>
+<span class="c1">#     route_legacy=[ETH_ADDRESS, USDC, DAI], fees_legacy=fees,</span>
+<span class="c1"># )</span>
+</pre></div>
+</div>
+<p>The commented swap sends a transaction. Review a fresh quote and the
+client’s <code class="docutils literal notranslate"><span class="pre">max_slippage</span></code> before submitting. Pass the quoted output as
+<code class="docutils literal notranslate"><span class="pre">qtycap</span></code>. The client applies the slippage tolerance when building the swap.</p>
+<p>For a dry run on a testnet, follow the Sepolia demos in the
+<a class="reference external" href="https://github.com/uniswap-python/uniswap-python/blob/master/skills/uniswap-trading/README.md">agent skill README</a>.</p>
 </section>
 </section>
 
@@ -686,14 +719,15 @@ not its quote, as the second hop’s input:</p>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#uniswap-v3">Uniswap v3</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">Initialization</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#initialize-the-v3-client">Initialize the v3 client</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fee-tiers">Fee tiers</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">Getting prices</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">Making swaps</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">Multi-hop swaps</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#getting-v3-prices">Getting v3 prices</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#making-v3-swaps">Making v3 swaps</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#multi-hop-swaps-on-v3">Multi-hop swaps on v3</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#liquidity-management-v3">Liquidity management (v3)</a></li>
 </ul>
 </li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#uniswap-v4-client-with-universalrouter">Uniswap v4 client with UniversalRouter</a></li>
 </ul>
   </nav></div>
 

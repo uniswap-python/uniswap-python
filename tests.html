@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Test results &#8212; uniswap-python</title>
+    <title>Cross-chain tests &#8212; uniswap-python</title>
   
   
   
@@ -48,6 +48,7 @@
     <link rel="icon" href="_static/favicon.png"/>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
+    <link rel="prev" title="Supported deployments" href="supported-deployments.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
@@ -145,8 +146,6 @@
       
       
       
-        
-      
       <dialog id="pst-primary-sidebar-modal"></dialog>
       <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
         
@@ -192,13 +191,16 @@
         <div class="sidebar-primary-item"><nav class="bd-links bd-docs-nav" aria-label="Main">
     <div class="bd-toc-item navbar-nav active">
         <p aria-level="2" class="caption" role="heading"><span class="caption-text">Contents:</span></p>
-<ul class="nav bd-sidenav">
+<ul class="current nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="getting-started.html">Getting started</a></li>
 <li class="toctree-l1"><a class="reference internal" href="v4.html">Uniswap v4</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="cli.html">Command line interface</a></li>
 <li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
-<li class="toctree-l1"><a class="reference internal" href="supported-deployments.html">Supported deployments</a></li>
+<li class="toctree-l1 current active has-children"><a class="reference internal" href="supported-deployments.html">Supported deployments</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
+<li class="toctree-l2 current active"><a class="current reference internal" href="#">Cross-chain tests</a></li>
+</ul>
+</details></li>
 </ul>
 
     </div>
@@ -386,7 +388,7 @@
               
 
 <div id="jb-print-docs-body" class="onlyprint">
-    <h1>Test results</h1>
+    <h1>Cross-chain tests</h1>
     <!-- Table of contents -->
     <div id="print-main-content">
         <div id="jb-print-toc">
@@ -400,13 +402,17 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <section id="test-results">
-<h1>Test results<a class="headerlink" href="#test-results" title="Link to this heading">#</a></h1>
-<p>X  = tested;
--  = skipped, no liquidity pools;
-* = quoting and swaps tests were skipped,
-will be added when pools are seeded
-or users issues occure</p>
+  <section id="cross-chain-tests">
+<h1>Cross-chain tests<a class="headerlink" href="#cross-chain-tests" title="Link to this heading">#</a></h1>
+<p>See <a class="reference internal" href="supported-deployments.html"><span class="doc">Supported deployments</span></a> for the network matrix and coverage limits.
+The integration tests use Anvil to fork the selected network locally.</p>
+<p>The <a class="reference external" href="https://github.com/uniswap-python/uniswap-python/blob/master/.github/workflows/test.yml">regular test workflow</a>
+runs v2, v3 and v4 on Ethereum mainnet and v4 on Arbitrum One.
+The manual workflows extend this coverage to the other networks in the table.</p>
+<ul class="simple">
+<li><p><a class="reference external" href="https://github.com/uniswap-python/uniswap-python/blob/master/.github/workflows/pre-commit_v2_3.yml">v2 and v3 cross-chain tests</a></p></li>
+<li><p><a class="reference external" href="https://github.com/uniswap-python/uniswap-python/blob/master/.github/workflows/pre-commit_v4.yml">v4 cross-chain tests</a></p></li>
+</ul>
 </section>
 
 
@@ -420,6 +426,15 @@ or users issues occure</p>
                 <footer class="prev-next-footer d-print-none">
                   
 <div class="prev-next-area">
+    <a class="left-prev"
+       href="supported-deployments.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Supported deployments</p>
+      </div>
+    </a>
 </div>
                 </footer>
               

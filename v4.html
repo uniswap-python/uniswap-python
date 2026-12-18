@@ -202,7 +202,10 @@
 <li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="cli.html">Command line interface</a></li>
 <li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
-<li class="toctree-l1"><a class="reference internal" href="supported-deployments.html">Supported deployments</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="supported-deployments.html">Supported deployments</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="tests.html">Cross-chain tests</a></li>
+</ul>
+</details></li>
 </ul>
 
     </div>
@@ -438,6 +441,8 @@
 All pools live inside a single <strong>PoolManager</strong> singleton; positions are ERC-721
 tokens managed by the <strong>PositionManager</strong>; and every pool is uniquely identified
 by a <a class="reference internal" href="api.html#uniswap.types.PoolKey" title="uniswap.types.PoolKey"><code class="xref py py-class docutils literal notranslate"><span class="pre">PoolKey</span></code></a> struct instead of a standalone contract address.</p>
+<p>See <a class="reference internal" href="supported-deployments.html"><span class="doc">Supported deployments</span></a> for network coverage and the
+<a class="reference internal" href="examples.html#universal-router-routes"><span class="std std-ref">Uniswap v4 client with UniversalRouter</span></a> example for multi-hop swaps through v2 or v3 pools.</p>
 <nav class="contents local" id="table-of-contents">
 <p class="topic-title">Table of contents</p>
 <ul class="simple">
