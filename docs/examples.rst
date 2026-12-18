@@ -1,13 +1,8 @@
 Examples
 ========
 
-This page shows common usage patterns for Uniswap v2 and v3. For v4 examples,
-see the dedicated :doc:`v4` guide.
-
-The code snippets here mirror the `test suite
-<https://github.com/uniswap-python/uniswap-python/tree/master/tests>`_, which
-runs every example against a live mainnet fork using
-`Anvil <https://book.getfoundry.sh/anvil/>`_.
+For v4 pools, see the :doc:`v4` guide. For a v4 client trading through
+v2 or v3 pools, see :ref:`universal-router-routes` below.
 
 .. contents:: Table of contents
     :local:
@@ -66,15 +61,18 @@ Making swaps
 Multi-hop swaps
 ```````````````
 
-For pairs without a direct v2 pool, route through an intermediate token:
+To quote a two-hop v2 trade, include the intermediate token in ``route``:
 
 .. code:: python
 
+    from uniswap.constants import WETH9_ADDRESS
+
     WBTC = "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599"
 
-    # ETH → WBTC (routed automatically through WETH by the v2 router)
-    wbtc_out = uni.get_price_input(ETH, WBTC, ONE_ETH // 10)
-    tx = uni.make_trade(ETH, WBTC, ONE_ETH // 10)
+    # ETH → USDC → WBTC
+    wbtc_out = uni.get_price_input(
+        ETH, WBTC, ONE_ETH // 10, route=[WETH9_ADDRESS, USDC, WBTC],
+    )
 
 Uniswap v3
 ----------
@@ -82,8 +80,8 @@ Uniswap v3
 v3 adds concentrated liquidity pools at multiple fee tiers. Always specify
 ``fee`` to select the pool — the right tier depends on the pair's volatility.
 
-Initialization
-``````````````
+Initialize the v3 client
+````````````````````````
 
 .. code:: python
 
@@ -110,8 +108,8 @@ Common v3 fee tiers:
 - ``3000`` — 0.30% (most pairs, e.g. ETH/USDC)
 - ``10000`` — 1.00% (exotic/volatile pairs)
 
-Getting prices
-``````````````
+Getting v3 prices
+`````````````````
 
 .. code:: python
 
@@ -128,8 +126,8 @@ Getting prices
     # Exact output quote
     eth_needed = uni.get_price_output(ETH, USDC, 1000 * 10**6, fee=500)
 
-Making swaps
-````````````
+Making v3 swaps
+```````````````
 
 .. code:: python
 
@@ -139,26 +137,13 @@ Making swaps
     # Buy exactly 100 USDC, paying in ETH
     tx = uni.make_trade_output(ETH, USDC, 100 * 10**6, fee=500)
 
-Multi-hop swaps
-```````````````
+Multi-hop swaps on v3
+`````````````````````
 
-The v3 client does not expose a multi-hop path parameter in ``make_trade``.
-For pairs without a direct pool, execute two single-hop trades in sequence.
-Wait for the first transaction and use the wallet's confirmed balance increase,
-not its quote, as the second hop's input:
-
-.. code:: python
-
-    DAI = "0x6B175474E89094C44Da98b954EedeAC495271d0F"
-
-    # ETH → USDC (first hop, 0.05% pool)
-    usdc_before = uni.get_token_balance(USDC)
-    tx1 = uni.make_trade(ETH, USDC, ONE_ETH // 10, fee=500)
-    uni.w3.eth.wait_for_transaction_receipt(tx1)
-    usdc_received = uni.get_token_balance(USDC) - usdc_before
-
-    # USDC → DAI (second hop, 0.01% stable pool)
-    tx2 = uni.make_trade(USDC, DAI, usdc_received, fee=100)
+For a custom v3 quote, pass the token path in ``route`` and one fee per
+hop in ``fees``. The client also requires the ``fee`` argument. See the
+:ref:`universal-router-routes` example for an ETH → USDC → DAI quote
+and a swap through both pools in one transaction.
 
 Liquidity management (v3)
 `````````````````````````
@@ -194,3 +179,50 @@ Liquidity management (v3)
 
     # Close the position (collects fees + withdraws liquidity in one call)
     receipt = uni.close_position(token_id, deadline=2**64)
+
+.. _universal-router-routes:
+
+Uniswap v4 client with UniversalRouter
+--------------------------------------
+
+Use :meth:`~uniswap.Uniswap4.make_swap_input` to swap ETH → USDC → DAI in
+one transaction on Ethereum mainnet. Pass the token path in ``route_legacy``.
+Choose either v2 or v3 for both hops.
+For v2, omit ``fees_legacy`` or set it to ``None``. For v3, pass one fee
+per hop (500 for 0.05%, 100 for 0.01%). For native v4 pools, use
+``route`` with :class:`~uniswap.types.PoolKey` objects instead.
+
+Set ``PROVIDER`` to a mainnet RPC URL. This example only quotes the trade.
+The quote uses WETH in the pool path. The swap uses the native ETH address
+so the router wraps the input.
+
+.. code:: python
+
+    from uniswap import Uniswap, Uniswap4
+    from uniswap.constants import ETH_ADDRESS, WETH9_ADDRESS
+
+    USDC = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+    DAI = "0x6B175474E89094C44Da98b954EedeAC495271d0F"
+    qty = 10**16  # 0.01 ETH in wei
+    version = 3  # change to 2 for v2 pools
+    fees = [500, 100] if version == 3 else None
+    quoter = Uniswap(address=None, private_key=None, version=version)
+    expected = quoter.get_price_input(
+        ETH_ADDRESS, DAI, qty, route=[WETH9_ADDRESS, USDC, DAI],
+        fee=fees[0] if fees else None, fees=fees,
+    )
+    print("Expected DAI in base units:", expected)
+
+    # With a funded, signing Uniswap4 client on the same network:
+    # uni4 = Uniswap4(address=address, private_key=private_key)
+    # tx = uni4.make_swap_input(
+    #     ETH_ADDRESS, DAI, qty, qtycap=expected,
+    #     route_legacy=[ETH_ADDRESS, USDC, DAI], fees_legacy=fees,
+    # )
+
+The commented swap sends a transaction. Review a fresh quote and the
+client's ``max_slippage`` before submitting. Pass the quoted output as
+``qtycap``. The client applies the slippage tolerance when building the swap.
+
+For a dry run on a testnet, follow the Sepolia demos in the
+`agent skill README <https://github.com/uniswap-python/uniswap-python/blob/master/skills/uniswap-trading/README.md>`_.
