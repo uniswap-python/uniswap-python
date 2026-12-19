@@ -48,8 +48,7 @@
     <link rel="icon" href="_static/favicon.png"/>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
-    <link rel="next" title="Uniswap v4" href="v4.html" />
-    <link rel="prev" title="Getting started" href="getting-started.html" />
+    <link rel="prev" title="Command line interface" href="cli.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
@@ -132,14 +131,8 @@
   
   
   
-    
-    
-      
-    
-    
-    <img src="_static/logo.png" class="logo__image only-light" alt="uniswap-python - Home"/>
-    <img src="_static/logo.png" class="logo__image only-dark pst-js-only" alt="uniswap-python - Home"/>
   
+    <p class="title logo__title">uniswap-python</p>
   
 </a></div>
         <div class="sidebar-primary-item">
@@ -151,18 +144,22 @@
 </button></div>
         <div class="sidebar-primary-item"><nav class="bd-links bd-docs-nav" aria-label="Main">
     <div class="bd-toc-item navbar-nav active">
-        <p aria-level="2" class="caption" role="heading"><span class="caption-text">Contents:</span></p>
-<ul class="current nav bd-sidenav">
+        <p aria-level="2" class="caption" role="heading"><span class="caption-text">Python guides</span></p>
+<ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="getting-started.html">Getting started</a></li>
-<li class="toctree-l1 current active"><a class="current reference internal" href="#">AI agent skill</a></li>
-<li class="toctree-l1"><a class="reference internal" href="v4.html">Uniswap v4</a></li>
-<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
-<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line interface</a></li>
 <li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="supported-deployments.html">Supported deployments</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
-<li class="toctree-l2"><a class="reference internal" href="tests.html">Cross-chain tests</a></li>
+<li class="toctree-l1"><a class="reference internal" href="v4.html">Uniswap v4</a></li>
 </ul>
-</details></li>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="supported-deployments.html">Supported deployments</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tests.html">Cross-chain tests</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Tools</span></p>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line interface</a></li>
+<li class="toctree-l1 current active"><a class="current reference internal" href="#">AI agent skill</a></li>
 </ul>
 
     </div>
@@ -222,7 +219,7 @@
       
       
       
-      <li><a href="https://github.com/shanefontaine/uniswap-python" target="_blank"
+      <li><a href="https://github.com/uniswap-python/uniswap-python" target="_blank"
    class="btn btn-sm btn-source-repository-button dropdown-item"
    title="Source repository"
    data-bs-placement="left" data-bs-toggle="tooltip"
@@ -239,7 +236,7 @@
       
       
       
-      <li><a href="https://github.com/shanefontaine/uniswap-python/edit/main/docs/agent-skill.rst" target="_blank"
+      <li><a href="https://github.com/uniswap-python/uniswap-python/edit/master/docs/agent-skill.rst" target="_blank"
    class="btn btn-sm btn-source-edit-button dropdown-item"
    title="Suggest edit"
    data-bs-placement="left" data-bs-toggle="tooltip"
@@ -407,13 +404,12 @@ expected. The demo does not need that contract.</p>
 </section>
 <section id="connect-an-agent">
 <h2>Connect an agent<a class="headerlink" href="#connect-an-agent" title="Link to this heading">#</a></h2>
-<ul class="simple">
-<li><p>For <strong>Claude Code</strong>, copy or symlink the entire <code class="docutils literal notranslate"><span class="pre">skills/uniswap-trading</span></code>
-directory to <code class="docutils literal notranslate"><span class="pre">.claude/skills/uniswap-trading</span></code> in your project.</p></li>
-<li><p>For <strong>gptme</strong>, add the skill directory to your configured lessons or skills path.</p></li>
-<li><p>For <strong>other agents</strong>, run the CLI as a subprocess with <code class="docutils literal notranslate"><span class="pre">--json</span></code>. Read the
-JSON object from standard output and diagnostics from standard error.</p></li>
-</ul>
+<p>If your agent supports <code class="docutils literal notranslate"><span class="pre">SKILL.md</span></code>, copy or symlink the entire
+<code class="docutils literal notranslate"><span class="pre">skills/uniswap-trading</span></code> directory into its skills directory. Keep
+<code class="docutils literal notranslate"><span class="pre">SKILL.md</span></code> and the <code class="docutils literal notranslate"><span class="pre">scripts/</span></code> directory together.</p>
+<p>Agents can also run the CLI directly with <code class="docutils literal notranslate"><span class="pre">--json</span></code>. Read the result
+from standard output on success or the error from standard error on
+failure.</p>
 </section>
 <section id="json-examples">
 <h2>JSON examples<a class="headerlink" href="#json-examples" title="Link to this heading">#</a></h2>
@@ -482,22 +478,13 @@ safeguards.</p>
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="getting-started.html"
+       href="cli.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">Getting started</p>
+        <p class="prev-next-title">Command line interface</p>
       </div>
-    </a>
-    <a class="right-next"
-       href="v4.html"
-       title="next page">
-      <div class="prev-next-info">
-        <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Uniswap v4</p>
-      </div>
-      <i class="fa-solid fa-angle-right"></i>
     </a>
 </div>
                 </footer>
