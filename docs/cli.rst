@@ -113,6 +113,11 @@ RPC cannot read recent historical state, try a fresh preview on another RPC.
 The ID identifies a plan and can be reused during that window. Never resubmit
 a transaction without checking the original receipt.
 
+The preview minimum covers token output. Network gas is separate. At send
+time the Universal Router client uses the RPC priority fee and a maximum
+fee of twice the current base fee plus that tip. On networks without a
+base fee, it uses the RPC gas price.
+
 Swaps use the Universal Router for v2, v3 and v4. Sepolia v2 uses its own
 v2 router. Native input needs no approval. For ERC-20 input, check allowances
 for the router shown in the preview. Use ``--version 4 approve`` for Permit2

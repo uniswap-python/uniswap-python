@@ -121,7 +121,7 @@ def quote_clients(
     clients: dict[int, Uniswap | Uniswap4] = {}
     if (
         version in (None, 2)
-        and network in _router_contract_addresses_v2
+        and _router_contract_addresses_v2.get(network)
         and fee in (None, 3000)
     ):
         clients[2] = Uniswap(None, None, version=2, web3=w3)

@@ -1,11 +1,13 @@
 """Offline route comparisons through the public CLI."""
 
 import json
+from decimal import Decimal
 from unittest.mock import Mock
 
 import pytest
 from click.testing import CliRunner
 from web3.exceptions import ContractLogicError
+from web3.types import Nonce
 
 from uniswap import Uniswap, Uniswap4, cli
 from uniswap.constants import ETH_ADDRESS
@@ -257,7 +259,11 @@ def trading_clients(clients, monkeypatch):
     router.net_id = 1
     router.position_manager_get_weth9.return_value = WETH
     router.make_swap_input.return_value = bytes(32)
-    router.w3.eth.get_block.return_value = {"timestamp": int(trading.time.time())}
+    router.w3.eth.get_block.return_value = {
+        "timestamp": int(trading.time.time()),
+        "baseFeePerGas": 8_000_000_000,
+    }
+    router.w3.eth.max_priority_fee = 1_234_567_891
     router.w3.eth.account.from_key.return_value.address = cfg.address
     return cfg, clients
 
@@ -292,6 +298,9 @@ def test_reviewed_multihop_swap_uses_identical_route_and_minimum(
     )
     assert result["block_number"] == router.w3.eth.default_block == plan["block_number"]
     router.set_max_slippage.assert_called_once_with(0)
+    router.w3.eth.get_block.assert_called_with("latest")
+    router.set_gas_price.assert_called_once_with(Decimal("17.234567891"))
+    router.set_gas_priorityfee.assert_called_once_with(Decimal("1.234567891"))
     router.make_swap_input.assert_called_once()
     params = router.make_swap_input.call_args.kwargs
     assert params["qtycap"] == plan["min_out"] == output * 99 // 100
@@ -387,3 +396,44 @@ def test_sepolia_v2_commits_to_the_quoted_pair(trading_clients):
     client._get_tx_params.assert_called_once_with(10**15)
     assert result["min_out"] == preview["min_out"] == 1188
     clients[4].make_swap_input.assert_not_called()
+
+
+def test_celo_skips_empty_v2_router_but_keeps_other_protocols(monkeypatch):
+    from uniswap import price_routes
+
+    w3 = Mock()
+    w3.eth.chain_id = 42220
+    w3.net.version = "42220"
+    legacy = Mock()
+    monkeypatch.setattr(price_routes, "Uniswap", legacy)
+    monkeypatch.setattr(price_routes, "Uniswap4", Mock())
+    clients, network = price_routes.quote_clients(w3, None, None)
+    assert network == "celo" and set(clients) == {3, 4}
+    legacy.assert_called_once_with(None, None, version=3, web3=w3)
+    with pytest.raises(ValueError, match="No supported price clients"):
+        price_routes.quote_clients(w3, 2, None)
+
+
+@pytest.mark.parametrize("base_fee", [None, 0, 25_000_000_000])
+def test_universal_router_gas_parameters_use_current_rpc_fees(base_fee):
+    from uniswap.cli_trading import _set_swap_gas_fees
+
+    client = object.__new__(Uniswap4)
+    client.w3 = Mock()
+    client.w3.eth.get_block.return_value = {"baseFeePerGas": base_fee}
+    client.w3.eth.max_priority_fee = 1_000_000_007
+    client.w3.eth.gas_price = 12_345_678_901
+    client.w3.eth.chain_id = 1
+    client.address = WETH
+    client.last_nonce = Nonce(0)
+    client.gas_limit = None
+    client.post_merge = True
+    _set_swap_gas_fees(client)
+    params = client._get_tx_params()
+    if base_fee is None:
+        assert params["gasPrice"] == 12_345_678_901
+        assert "maxFeePerGas" not in params
+    else:
+        assert params["maxFeePerGas"] == 2 * base_fee + 1_000_000_007
+        assert params["maxPriorityFeePerGas"] == 1_000_000_007
+        assert "gasPrice" not in params

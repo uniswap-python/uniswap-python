@@ -259,7 +259,11 @@ class TestTransactionResults:
                 account=SimpleNamespace(
                     from_key=lambda _: SimpleNamespace(address=cfg.address)
                 ),
-                get_block=lambda _: {"timestamp": int(agent.time.time())},
+                get_block=lambda _: {
+                    "timestamp": int(agent.time.time()),
+                    "baseFeePerGas": 5_000_000_000,
+                },
+                max_priority_fee=1_000_000_000,
             )
         )
         client.get_price_input = lambda *a, **k: quote

@@ -401,6 +401,19 @@ def _preview_id(plan: dict[str, Any]) -> str:
     return f"{plan['block_number']}.{hashlib.sha256(data).hexdigest()[:32]}"
 
 
+def _set_swap_gas_fees(client: Any) -> None:
+    """Use the signing client's current network fees, independent of the quote block."""
+    eth = client.w3.eth
+    base_fee = eth.get_block("latest").get("baseFeePerGas")
+    if base_fee is None:
+        client.post_merge = False
+        client.set_gas_price(Web3.from_wei(eth.gas_price, "gwei"))
+        return
+    priority_fee = eth.max_priority_fee
+    client.set_gas_priorityfee(Web3.from_wei(priority_fee, "gwei"))
+    client.set_gas_price(Web3.from_wei(2 * base_fee + priority_fee, "gwei"))
+
+
 def _send_sepolia_v2(
     client: Any, route: RouteQuote, wallet: str, minimum: int
 ) -> bytes:
@@ -574,6 +587,7 @@ def swap(
         tx_hash = _send_sepolia_v2(client, route, wallet, min_out)
     else:
         params = route.swap_kwargs(client)
+        _set_swap_gas_fees(client)
         # Integer zero keeps the multiplication exact even above 2**53.
         client.set_max_slippage(0)
         params["qtycap"] = min_out
