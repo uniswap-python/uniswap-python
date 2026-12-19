@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 import pytest
 from web3 import Web3
-from web3.types import Wei
+from web3.types import RPCEndpoint, Wei
 
 from uniswap import Uniswap
 from uniswap.constants import ETH_ADDRESS, _netid_to_name
@@ -392,7 +392,8 @@ class TestUniswap:
     @pytest.mark.parametrize(
         "amount0, amount1, token0, token1, kwargs",
         [
-            (1, 10, "WETH", "DAI", {"fee": FeeTier.TIER_3000}),
+            # Amounts follow the pool's token order: DAI is token0, WETH is token1.
+            (1_000 * ONE_DAI, ONE_ETH, "DAI", "WETH", {"fee": FeeTier.TIER_3000}),
         ],
     )
     def test_mint_position(
@@ -402,9 +403,21 @@ class TestUniswap:
         if client.version != 3:
             pytest.skip("Not supported in this version of Uniswap")
         pool = client.get_pool_instance(token0, token1, **kwargs)
-        r = client.mint_position(pool, amount0, amount1)
-        print(r)
-        assert r
+        for token, amount in ((token0, amount0), (token1, amount1)):
+            client.w3.provider.make_request(
+                RPCEndpoint("anvil_dealERC20"), [client.address, token, hex(amount)]
+            )
+        positions_before = client.get_liquidity_positions()
+
+        # The client uses use_estimate_gas=False, but a mint always estimates gas.
+        tx = client.mint_position(pool, amount0, amount1)
+
+        receipt = client.w3.eth.wait_for_transaction_receipt(
+            tx, timeout=RECEIPT_TIMEOUT
+        )
+        assert receipt["status"]
+        positions_after = client.get_liquidity_positions()
+        assert len(positions_after) == len(positions_before) + 1
 
     # ------ ERC20 Pool ----------------------------------------------------------------
     @pytest.mark.parametrize("token", [("UNI"), ("DAI")])

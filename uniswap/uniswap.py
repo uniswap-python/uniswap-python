@@ -24,9 +24,7 @@ from web3.types import (
 
 from .constants import (
     ETH_ADDRESS,
-    MAX_TICK,
     MAX_UINT_128,
-    MIN_TICK,
     WETH9_ADDRESS,
     _factory_contract_addresses_v1,
     _factory_contract_addresses_v2,
@@ -53,6 +51,7 @@ from .util import (
     _str_to_addr,
     _validate_address,
     chunks,
+    default_tick_range,
     encode_sqrt_ratioX96,
     encode_v3_path,
     is_same_address,
@@ -1758,9 +1757,16 @@ class Uniswap:
         return int(time.time()) + 10 * 60
 
     def _build_and_send_tx(
-        self, function: ContractFunction, tx_params: TxParams | None = None
+        self,
+        function: ContractFunction,
+        tx_params: TxParams | None = None,
+        force_estimate: bool = False,
     ) -> HexBytes:
-        """Build and send a transaction."""
+        """Build and send a transaction.
+
+        ``force_estimate`` estimates gas even when ``use_estimate_gas`` is False, for
+        calls the fixed 900k limit cannot cover (e.g. minting a position).
+        """
         if not tx_params:
             tx_params = self._get_tx_params()
 
@@ -1770,7 +1776,7 @@ class Uniswap:
         # with computed jumps (e.g. Vyper v1 exchange contracts) under Anvil's
         # strict EVM. use_estimate_gas=True for networks like Arbitrum where 500k
         # is not a safe default.
-        if "gas" not in tx_params and not self.use_estimate_gas:
+        if "gas" not in tx_params and not (self.use_estimate_gas or force_estimate):
             tx_params["gas"] = Wei(900_000)
 
         transaction = function.build_transaction(tx_params)
@@ -2063,24 +2069,17 @@ class Uniswap:
                 positions.append(position)
         return positions
 
-    # FIXME: mint call reverting - likely to do w/ passing struct args to contract function call
-    # FIXME: mint call reverting - likely due to handling of token amounts
-
     @supports([3])
     def mint_position(self, pool: Contract, amount0: int, amount1: int) -> HexBytes:
         """
-        Mint a full-range liquidity position (work in progress).
+        Mint a full-range liquidity position.
 
-        Approves ``amount0`` of ``token0`` and ``amount1 * 1000`` of ``token1`` to the
-        position manager, then mints with ``MIN_TICK``/``MAX_TICK`` bounds, zero
-        minimum amounts and a 10 minute deadline. The mint is sent through the node
-        (``from`` the client's address, fixed gas limit of 417918), so it needs an
-        account the node can sign for. It also prints the encoded call and the
-        transaction hash.
-
-        .. warning::
-            Unfinished. The source carries FIXMEs reporting that the mint call can
-            revert, and this has not been confirmed resolved.
+        Approves ``amount0`` of ``token0`` and ``amount1`` of ``token1`` to the
+        position manager, then mints over the widest tick range the pool's fee tier
+        allows, with zero minimum amounts and a 10 minute deadline. The mint is signed
+        locally and its gas is always estimated, even with ``use_estimate_gas=False``, because
+        a full-range mint needs more than the fixed limit. It also
+        prints the encoded call and the transaction hash.
 
         :param pool: Pool contract instance.
         :param amount0: Desired amount of ``token0``, in raw token units.
@@ -2093,6 +2092,9 @@ class Uniswap:
         token1 = pool_immutables["token1"]
         fee = pool_immutables["fee"]
 
+        # The pool rejects ticks that are not multiples of its tick spacing.
+        tick_lower, tick_upper = default_tick_range(fee)
+
         positionManager = self.nonFungiblePositionManager
 
         approve0 = _load_contract_erc20(self.w3, token0).functions.approve(
@@ -2103,7 +2105,7 @@ class Uniswap:
         self.w3.eth.wait_for_transaction_receipt(tx0, timeout=6000)
 
         approve1 = _load_contract_erc20(self.w3, token1).functions.approve(
-            self.positionManager_addr, amount1 * 1000
+            self.positionManager_addr, amount1
         )
         logger.warning(f"Approving {_addr_to_str(token1)}...")
         tx1 = self._build_and_send_tx(approve1)
@@ -2118,8 +2120,8 @@ class Uniswap:
                     "token0": token0,
                     "token1": token1,
                     "fee": fee,
-                    "tickLower": MIN_TICK,
-                    "tickUpper": MAX_TICK,
+                    "tickLower": tick_lower,
+                    "tickUpper": tick_upper,
                     "amount0Desired": amount0,
                     "amount1Desired": amount1,
                     "amount0Min": 0,
@@ -2131,8 +2133,8 @@ class Uniswap:
         )
         print(position)
 
-        multicall = positionManager.functions.multicall([position]).transact(
-            {"from": _addr_to_str(self.address), "gas": Wei(417918)}
+        multicall = self._build_and_send_tx(
+            positionManager.functions.multicall([position]), force_estimate=True
         )
 
         print(multicall)
