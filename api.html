@@ -1103,18 +1103,13 @@ v3</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="uniswap.Uniswap.mint_position">
 <span class="sig-name descname"><span class="pre">mint_position</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pool</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Contract</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">amount0</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">amount1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">HexBytes</span></span></span><a class="headerlink" href="#uniswap.Uniswap.mint_position" title="Link to this definition">#</a></dt>
-<dd><p>Mint a full-range liquidity position (work in progress).</p>
-<p>Approves <code class="docutils literal notranslate"><span class="pre">amount0</span></code> of <code class="docutils literal notranslate"><span class="pre">token0</span></code> and <code class="docutils literal notranslate"><span class="pre">amount1</span> <span class="pre">*</span> <span class="pre">1000</span></code> of <code class="docutils literal notranslate"><span class="pre">token1</span></code> to the
-position manager, then mints with <code class="docutils literal notranslate"><span class="pre">MIN_TICK</span></code>/<code class="docutils literal notranslate"><span class="pre">MAX_TICK</span></code> bounds, zero
-minimum amounts and a 10 minute deadline. The mint is sent through the node
-(<code class="docutils literal notranslate"><span class="pre">from</span></code> the client’s address, fixed gas limit of 417918), so it needs an
-account the node can sign for. It also prints the encoded call and the
-transaction hash.</p>
-<div class="admonition warning">
-<p class="admonition-title">Warning</p>
-<p>Unfinished. The source carries FIXMEs reporting that the mint call can
-revert, and this has not been confirmed resolved.</p>
-</div>
+<dd><p>Mint a full-range liquidity position.</p>
+<p>Approves <code class="docutils literal notranslate"><span class="pre">amount0</span></code> of <code class="docutils literal notranslate"><span class="pre">token0</span></code> and <code class="docutils literal notranslate"><span class="pre">amount1</span></code> of <code class="docutils literal notranslate"><span class="pre">token1</span></code> to the
+position manager, then mints over the widest tick range the pool’s fee tier
+allows, with zero minimum amounts and a 10 minute deadline. The mint is signed
+locally and its gas is always estimated, even with <code class="docutils literal notranslate"><span class="pre">use_estimate_gas=False</span></code>, because
+a full-range mint needs more than the fixed limit. It also
+prints the encoded call and the transaction hash.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1438,18 +1433,13 @@ Returns array of token IDs.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="uniswap.AsyncUniswap.mint_position">
 <span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">mint_position</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pool</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">AsyncContract</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">amount0</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">amount1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">HexBytes</span></span></span><a class="headerlink" href="#uniswap.AsyncUniswap.mint_position" title="Link to this definition">#</a></dt>
-<dd><p>Mint a full-range liquidity position (work in progress).</p>
-<p>Approves <code class="docutils literal notranslate"><span class="pre">amount0</span></code> of <code class="docutils literal notranslate"><span class="pre">token0</span></code> and <code class="docutils literal notranslate"><span class="pre">amount1</span> <span class="pre">*</span> <span class="pre">1000</span></code> of <code class="docutils literal notranslate"><span class="pre">token1</span></code> to the
-position manager, then mints with <code class="docutils literal notranslate"><span class="pre">MIN_TICK</span></code>/<code class="docutils literal notranslate"><span class="pre">MAX_TICK</span></code> bounds, zero
-minimum amounts and a 10 minute deadline. The mint is sent through the node
-(<code class="docutils literal notranslate"><span class="pre">from</span></code> the client’s address, fixed gas limit of 417918), so it needs an
-account the node can sign for. It also prints the encoded call and the
-transaction hash.</p>
-<div class="admonition warning">
-<p class="admonition-title">Warning</p>
-<p>Unfinished. The source carries FIXMEs reporting that the mint call can
-revert, and this has not been confirmed resolved.</p>
-</div>
+<dd><p>Mint a full-range liquidity position.</p>
+<p>Approves <code class="docutils literal notranslate"><span class="pre">amount0</span></code> of <code class="docutils literal notranslate"><span class="pre">token0</span></code> and <code class="docutils literal notranslate"><span class="pre">amount1</span></code> of <code class="docutils literal notranslate"><span class="pre">token1</span></code> to the
+position manager, then mints over the widest tick range the pool’s fee tier
+allows, with zero minimum amounts and a 10 minute deadline. The mint is signed
+locally and its gas is always estimated, even with <code class="docutils literal notranslate"><span class="pre">use_estimate_gas=False</span></code>, because
+a full-range mint needs more than the fixed limit. It also
+prints the encoded call and the transaction hash.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
