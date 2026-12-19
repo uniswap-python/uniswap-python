@@ -6,7 +6,7 @@
 
 The unofficial Python client for [Uniswap](https://uniswap.io/).
 
-[Python documentation](https://uniswap-python.com/) · [AI agent skill](https://github.com/uniswap-python/uniswap-python/blob/master/skills/uniswap-trading/README.md) · [Examples](https://uniswap-python.com/examples.html)
+[Python documentation](https://uniswap-python.com/) · [Examples](https://uniswap-python.com/examples.html) · [AI agent skill](https://github.com/uniswap-python/uniswap-python/blob/master/skills/uniswap-trading/README.md)
 
 [![GitHub Actions](https://github.com/shanefontaine/uniswap-python/workflows/Test/badge.svg)](https://github.com/shanefontaine/uniswap-python/actions)
 [![codecov](https://codecov.io/gh/uniswap-python/uniswap-python/branch/master/graph/badge.svg?token=VHAZHHLFX8)](https://codecov.io/gh/uniswap-python/uniswap-python)
@@ -18,18 +18,6 @@ The unofficial Python client for [Uniswap](https://uniswap.io/).
 
 [![GitHub Repo stars](https://img.shields.io/github/stars/uniswap-python/uniswap-python?style=social)](https://github.com/uniswap-python/uniswap-python/stargazers)
 [![Twitter Follow](https://img.shields.io/twitter/follow/UniswapPython?label=Follow&style=social)](https://twitter.com/UniswapPython)
-
-## AI agent skill
-
-Use [`uniswap-trading`](https://github.com/uniswap-python/uniswap-python/blob/master/skills/uniswap-trading/SKILL.md) with Claude Code, gptme, or any agent that can run a command and read JSON. Get quotes, check balances, and preview swaps before signing.
-
-Try a Sepolia dry run **without a wallet or private key**. Run this from the repository root after installing the library.
-
-```sh
-DEMO_BROADCAST=0 ./skills/uniswap-trading/demo_sepolia_v4.sh
-```
-
-The demo quotes 0.001 testnet ETH in USDC and prints a swap plan. [Install the skill and try the v2 and v4 demos](https://uniswap-python.com/agent-skill.html).
 
 ## Functionality
 
@@ -54,6 +42,18 @@ The demo quotes 0.001 testnet ETH in USDC and prints a swap plan. [Install the s
 ## Getting Started
 
 See our [Getting started guide](https://uniswap-python.com/getting-started.html) in the documentation.
+
+## AI agent skill
+
+The [`uniswap-trading` skill](https://github.com/uniswap-python/uniswap-python/blob/master/skills/uniswap-trading/SKILL.md) lets agents get quotes, check balances, and preview swaps. It works with any agent that can run commands and read JSON.
+
+Try a Sepolia dry run **without a wallet or private key**. Run this from the repository root after installing the library.
+
+```sh
+DEMO_BROADCAST=0 ./skills/uniswap-trading/demo_sepolia_v4.sh
+```
+
+The demo quotes 0.001 testnet ETH in USDC and prints a swap plan. [Install the skill and try the v2 and v4 demos](https://uniswap-python.com/agent-skill.html).
 
 ## Testing
 

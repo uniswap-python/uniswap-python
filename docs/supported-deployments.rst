@@ -44,10 +44,7 @@ also include v4 entries for Arc (5042), Elysium (99901), HyperEVM (999)
 and Tempo (4217). These networks are outside the fork test matrix.
 For legacy v1, the library includes the Ethereum mainnet factory.
 
-.. toctree::
-   :maxdepth: 1
-
-   tests
+See :doc:`tests` for the fork tests behind the network coverage table.
 
 Sepolia testnet
 ---------------

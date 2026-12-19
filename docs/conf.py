@@ -44,7 +44,10 @@ templates_path = ["_templates"]
 exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 
 extlinks = {
-    "issue": ("https://github.com/shanefontaine/uniswap-python/issues/%s", "issue #%s"),
+    "issue": (
+        "https://github.com/uniswap-python/uniswap-python/issues/%s",
+        "issue #%s",
+    ),
 }
 
 
@@ -61,24 +64,18 @@ html_theme = "sphinx_book_theme"
 html_static_path = ["_static"]
 
 html_title = "uniswap-python"
-html_logo = "_static/logo.png"
 html_favicon = "_static/favicon.png"
 
 html_theme_options = {
     # Disable PyData’s hidden navbar so its duplicate toggles cannot capture
     # the sidebar handlers intended for the visible Sphinx Book Theme buttons.
     "navbar_persistent": [],
-    "repository_url": "https://github.com/shanefontaine/uniswap-python",
+    "repository_url": "https://github.com/uniswap-python/uniswap-python",
+    "repository_branch": "master",
     "path_to_docs": "docs",
     "use_repository_button": True,
     "use_edit_page_button": True,
-    "extra_navbar": """
-    <p>
-        Back to <a href="https://github.com/shanefontaine/uniswap-python">GitHub</a>
-    </p>""",
 }
-
-show_navbar_depth = 2
 
 
 # Autodoc config
