@@ -51,6 +51,7 @@ from .types import (
 )
 from .util import (
     _addr_to_str,
+    _decode_token_field,
     _load_abi,
     _load_contract,
     _str_to_addr,
@@ -3867,19 +3868,8 @@ class Uniswap4:
             decimals = token_contract.functions.decimals().call()
         except ValueError:
             raise InvalidToken(address)
-        try:
-            name = _name.decode()
-        except (ValueError, AttributeError):
-            name = str(_name)
-        try:
-            symbol = _symbol.decode()
-        except (ValueError, AttributeError) as e:
-            logger.warning(
-                "Error occurred while decoding symbol for %s: %s",
-                _addr_to_str(address),
-                e,
-            )
-            symbol = str(_symbol)
+        name = _decode_token_field(_name, "name", address, logger)
+        symbol = _decode_token_field(_symbol, "symbol", address, logger)
         return ERC20Token(symbol, address, name, decimals)
 
     def get_token_balance(

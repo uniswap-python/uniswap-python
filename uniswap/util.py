@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import math
 import os
 from collections.abc import Generator, Sequence
@@ -53,6 +54,26 @@ def is_same_address(a1: AddressLike | str, a2: AddressLike | str) -> bool:
 
 def _validate_address(a: AddressLike) -> None:
     assert _addr_to_str(a)
+
+
+def _decode_token_field(
+    value: object,
+    field: str,
+    address: AddressLike,
+    log: logging.Logger,
+) -> str:
+    if isinstance(value, (bytes, bytearray)):
+        try:
+            return value.rstrip(b"\x00").decode()
+        except UnicodeDecodeError as e:
+            log.warning(
+                "Error occurred while decoding %s for %s: %s",
+                field,
+                _addr_to_str(address),
+                e,
+            )
+            return str(value)
+    return value if isinstance(value, str) else str(value)
 
 
 def _load_abi(name: str) -> str:
