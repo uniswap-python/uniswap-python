@@ -22,7 +22,7 @@ The unofficial Python client for [Uniswap](https://uniswap.io/).
 ## Functionality
 
 *  A simple to use Python wrapper for all available contract functions and variables
-*  A basic CLI to get prices and token metadata
+*  The [`unipy` CLI](https://uniswap-python.com/cli.html) for prices, token metadata, balances and swap previews
 *  Simple parsing of data returned from the Uniswap contract
 
 ### Supports
@@ -43,11 +43,25 @@ The unofficial Python client for [Uniswap](https://uniswap.io/).
 
 See our [Getting started guide](https://uniswap-python.com/getting-started.html) in the documentation.
 
+### Command line
+
+Set `PROVIDER` to an Ethereum JSON-RPC endpoint. These examples compare direct
+and selected two-hop v2, v3 and v4 routes by output before gas.
+
+```bash
+unipy price ETH USDC               # Estimate the output for 1 ETH
+unipy quote ETH USDC 0.01          # Inspect the route and fees
+unipy --json swap ETH USDC 0.01    # Preview the swap and minimum output
+```
+
+See the [CLI guide](https://uniswap-python.com/cli.html) for pool selection,
+base units and swap confirmation.
+
 ## AI agent skill
 
-The [`uniswap-trading` skill](https://github.com/uniswap-python/uniswap-python/blob/master/skills/uniswap-trading/SKILL.md) lets agents get quotes, check balances, and preview swaps. It works with any agent that can run commands and read JSON.
+The [`uniswap-trading` skill](https://github.com/uniswap-python/uniswap-python/blob/master/skills/uniswap-trading/SKILL.md) uses the same `unipy` commands as the terminal, with `--json` for structured results.
 
-Try a Sepolia dry run **without a wallet or private key**. Run this from the repository root after installing the library.
+Try a Sepolia dry run **without a wallet or private key**. Run this from the repository root after installing the current checkout with `python3 -m pip install .`.
 
 ```sh
 DEMO_BROADCAST=0 ./skills/uniswap-trading/demo_sepolia_v4.sh

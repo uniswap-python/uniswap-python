@@ -185,6 +185,46 @@ Liquidity management (v3)
 Uniswap v4 client with UniversalRouter
 --------------------------------------
 
+Automatic route selection
+`````````````````````````
+
+Use :func:`~uniswap.find_route` to compare exact-input quotes. The following
+example asks for the output of 0.001 ETH on Ethereum mainnet. It requires
+an RPC endpoint and no wallet. Quantities in Python are integer base units.
+
+.. code:: python
+
+    import os
+    from web3 import Web3
+    from uniswap import find_route
+    from uniswap.constants import ETH_ADDRESS
+    from uniswap.tokens import tokens_mainnet
+
+    w3 = Web3(Web3.HTTPProvider(os.environ["PROVIDER"]))
+    quote = find_route(w3, ETH_ADDRESS, tokens_mainnet["USDC"], 10**15)
+    print(quote.version, quote.path, quote.fees, quote.amount_out)
+    print(quote.chain_id, quote.block_number)
+
+    # After reviewing a fresh quote and the signing client's slippage setting:
+    # params = quote.swap_kwargs(uni4)
+    # tx_hash = uni4.make_swap_input(**params)  # signs and sends
+
+The search uses the same direct and two-hop candidates as :doc:`cli`.
+It compares output before gas at a single block. Pass ``version=3, fee=500``
+to restrict the search to one direct v3 pool. A quote does not verify
+balances, allowances or router deployment compatibility.
+
+``swap_kwargs`` prepares the chosen route for a synchronous
+:class:`~uniswap.Uniswap4` client on the same chain. It preserves native
+endpoints, checks wrapped currency for legacy pools and passes the quoted
+output as ``qtycap``. The signing client applies its slippage tolerance.
+No other route is selected if execution fails. On Sepolia, v2 quotes use a
+separate router and cannot be passed to ``swap_kwargs``. The CLI handles
+that deployment directly.
+
+Explicit routes
+```````````````
+
 Use :meth:`~uniswap.Uniswap4.make_swap_input` to swap ETH → USDC → DAI in
 one transaction on Ethereum mainnet. Pass the token path in ``route_legacy``.
 Choose either v2 or v3 for both hops.

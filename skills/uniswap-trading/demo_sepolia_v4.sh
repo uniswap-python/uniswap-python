@@ -3,13 +3,12 @@
 # Requires a dedicated Sepolia wallet with 0.001 testnet ETH plus gas.
 set -euo pipefail
 
-SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-AGENT=(python3 "$SKILL_DIR/scripts/uniswap_agent.py" --json --version 4)
+CLI=(unipy --json --version 4)
 export PROVIDER="${SEPOLIA_RPC:-https://ethereum-sepolia-rpc.publicnode.com}"
-QTY=1000000000000000
-POOL=(--fee 3000 --tick-spacing 60)
+QTY=0.001
+POOL=(--fee 0.3% --tick-spacing 60)
 
-status=$("${AGENT[@]}" status)
+status=$("${CLI[@]}" status)
 python3 - "$status" <<'PYTHON'
 import json
 import sys
@@ -21,10 +20,11 @@ print(json.dumps(status, indent=2))
 PYTHON
 
 # v4 uses native ETH directly, not WETH. No token approval is needed.
-# PoolKey: ETH/USDC, fee 3000, tick spacing 60, zero hooks.
+# PoolKey: ETH/USDC, fee 0.3%, tick spacing 60, zero hooks.
 echo "== Sepolia v4: quote and dry-run 0.001 ETH -> USDC =="
-"${AGENT[@]}" quote ETH USDC "$QTY" "${POOL[@]}"
-"${AGENT[@]}" swap ETH USDC "$QTY" "${POOL[@]}"
+"${CLI[@]}" quote ETH USDC "$QTY" "${POOL[@]}"
+preview=$("${CLI[@]}" swap ETH USDC "$QTY" "${POOL[@]}")
+printf '%s\n' "$preview"
 
 if [ "${DEMO_BROADCAST:-0}" != "1" ]; then
     echo "Dry-run complete. Set DEMO_BROADCAST=1 with a funded Sepolia wallet to send."
@@ -34,8 +34,9 @@ fi
 : "${UNISWAP_AGENT_ADDRESS:?Set the dedicated Sepolia wallet address}"
 : "${UNISWAP_AGENT_PRIVATE_KEY:?Set its private key securely in the environment}"
 echo "== USDC balance before =="
-"${AGENT[@]}" balance USDC
-swap=$("${AGENT[@]}" swap ETH USDC "$QTY" "${POOL[@]}" --broadcast)
+"${CLI[@]}" balance USDC
+preview_id=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["preview_id"])' <<< "$preview")
+swap=$("${CLI[@]}" swap ETH USDC "$QTY" "${POOL[@]}" --broadcast --confirm "$preview_id")
 printf '%s\n' "$swap"
 
 # Never resend on timeout: inspect this hash on the same endpoint first.
@@ -60,4 +61,4 @@ if receipt["status"] != 1:
 PYTHON
 
 echo "== USDC balance after =="
-"${AGENT[@]}" balance USDC
+"${CLI[@]}" balance USDC
