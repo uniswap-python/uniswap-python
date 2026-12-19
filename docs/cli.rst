@@ -80,28 +80,46 @@ with the preceding 0.001 ETH example. These are generated sample quotes.
 Benchmarking against Uniswap
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-From an installed checkout set ``PROVIDER`` and supply ``UNISWAP_API_KEY``
-through the environment. The script sends a read-only
-`Uniswap quote request <https://developers.uniswap.org/docs/api-reference/aggregator_quote>`_
-using a placeholder swapper, exact input, BEST_PRICE and v2/v3/v4 without
-hooks. It uses no wallet or signing key. For RPC-only comparisons add
-``--local-only``, optionally with ``--block``.
+Set ``PROVIDER`` to an RPC URL after installing the checkout. The default
+benchmark compares serial, batched and gas-aware routing at a single block
+per case. It needs no Uniswap API key or wallet. Use Ethereum, Arbitrum,
+Base, Optimism or Unichain. Pass ``--block`` to pick a historical block.
 
 .. code-block:: bash
 
-   python scripts/benchmark_routing.py --case ETH USDC 0.01 --case USDC ETH 100 --repeat 3
-   python scripts/benchmark_routing.py --local-only --case ETH DAI 1
+   python scripts/benchmark_routing.py --case ETH USDC 0.01 --repeat 3
 
-Use Ethereum, Arbitrum, Base, Optimism or Unichain. Each JSON line records a
-case at the API's block, or the selected RPC block in local mode. Serial and
-batched gross quotes must agree. Compare ``ms`` (elapsed milliseconds),
-``requests`` (provider dispatches), ``rpc_calls`` (individual RPC operations),
-paths and gas. Timing excludes initial case setup. Repetitions alternate the
-order of local modes. ``gross_delta`` and ``net_delta`` are local minus API in
-output base units. A positive value favors the local estimate. Net comparison
-uses each side's own gas model and is omitted as a number when the API
-does not report ``gasFeeQuote``. The API can search additional paths and split
-orders. Use an RPC that can read recent historical state.
+For a reproducible comparison against Uniswap's
+`published quote <https://trade-api.gateway.uniswap.org/v1/api.json>`_
+(``QuoteSuccess200``), use an Ethereum archive RPC. The script replays
+0.00002516 WBTC to ETH at block 22483653 against a bundled reference.
+It reports the reference source and omits API latency for this replay.
+
+.. code-block:: bash
+
+   python scripts/benchmark_routing.py --replay
+
+Optionally request fresh
+`Uniswap quotes <https://developers.uniswap.org/docs/api-reference/aggregator_quote>`_
+with ``--live-api`` and ``UNISWAP_API_KEY`` in the environment. This mode
+requests BEST_PRICE for exact input on v2/v3/v4 without hooks using a
+placeholder swapper. Local routes use the block returned by the API.
+
+.. code-block:: bash
+
+   python scripts/benchmark_routing.py --live-api --case USDC ETH 100
+
+Each JSON line records one case. Serial and batched gross quotes must agree.
+Compare ``ms`` (elapsed milliseconds), ``requests`` (provider dispatches),
+``rpc_calls`` (individual RPC operations), paths and gas. Timing excludes
+initial case setup. Repetitions alternate the order of local modes.
+
+For API comparisons, ``gross_delta`` and ``gas_aware_gross_delta`` subtract
+the API's gross output from each local winner's gross output in base units.
+``net_delta`` compares the gas-aware route with the API after subtracting
+each side's own gas estimate. It is null if the API omits ``gasFeeQuote``.
+Different gas models can produce a difference even on identical routes.
+The API can also search additional paths and split orders.
 
 Migrating from 0.9.2
 ~~~~~~~~~~~~~~~~~~~~

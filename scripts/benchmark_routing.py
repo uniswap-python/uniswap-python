@@ -18,6 +18,28 @@ from uniswap.cli_trading import _token_decimals, parse_amount, to_base_units
 from uniswap.constants import _netid_to_name
 from uniswap.tokens import get_tokens
 
+# Selected fields of QuoteSuccess200, frozen to keep the benchmark reproducible.
+# https://trade-api.gateway.uniswap.org/v1/api.json
+PUBLISHED_QUOTE: dict[str, Any] = {
+    "routing": "CLASSIC",
+    "quote": {
+        "tradeType": "EXACT_INPUT",
+        "chainId": 1,
+        "blockNumber": "22483653",
+        "input": {
+            "amount": "2516",
+            "token": "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599",
+        },
+        "output": {
+            "amount": "996320746321162",
+            "token": "0x0000000000000000000000000000000000000000",
+        },
+        "gasUseEstimate": "180350",
+        "gasFeeQuote": "489108586810000",
+        "routeString": "[V4] 100.00% = WBTC -- 0.05% [0x599326d9cd5e1ea0893305c87d5ec3199e7f05e94d72159f35dea381479a615e]ETH",
+    },
+}
+
 
 class CountingProvider(HTTPProvider):
     """Count provider dispatches separately from logical RPC calls."""
@@ -72,6 +94,12 @@ def api_quote(chain: int, src: str, dst: str, qty: int) -> dict[str, Any]:
     finally:
         conn.close()
     elapsed = round(1000 * (perf_counter() - start), 1)
+    return {**parse_quote(data, chain, src, dst, qty), "source": "live", "ms": elapsed}
+
+
+def parse_quote(
+    data: dict[str, Any], chain: int, src: str, dst: str, qty: int
+) -> dict[str, Any]:
     q = data["quote"]
     if (
         data["routing"] != "CLASSIC"
@@ -93,7 +121,6 @@ def api_quote(chain: int, src: str, dst: str, qty: int) -> dict[str, Any]:
         "net": amount - gas if gas is not None else None,
         "gas_units": int(q["gasUseEstimate"]) if q.get("gasUseEstimate") else None,
         "route": q.get("routeString"),
-        "ms": elapsed,
     }
 
 
@@ -138,13 +165,12 @@ def compare(
     src: str,
     dst: str,
     qty: int,
-    local_block: int | None,
+    block: int,
     *,
+    api: dict[str, Any] | None = None,
     reverse: bool = False,
 ) -> dict[str, Any]:
-    api = None if local_block is not None else api_quote(chain, src, dst, qty)
-    block = api["block"] if api else local_block
-    if block is None:
+    if api is not None and block != api["block"]:
         raise ValueError("A common block is required")
     row: dict[str, Any] = {
         "chain": chain,
@@ -166,6 +192,7 @@ def compare(
             raise ValueError(f"Batch parity failed for {field}")
     if api:
         row["gross_delta"] = row["batched"]["output"] - api["output"]
+        row["gas_aware_gross_delta"] = row["gas_aware"]["output"] - api["output"]
         row["net_delta"] = (
             row["gas_aware"]["net"] - api["net"] if api["net"] is not None else None
         )
@@ -182,21 +209,32 @@ def main() -> int:
         help="Repeatable symbol pair and token amount, e.g. ETH USDC 0.01",
     )
     parser.add_argument("--repeat", type=int, default=1)
-    parser.add_argument(
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument(
+        "--replay",
+        action="store_true",
+        help="Compare the published WBTC to ETH quote on an Ethereum archive RPC.",
+    )
+    modes.add_argument(
+        "--live-api",
+        action="store_true",
+        help="Request fresh quotes with UNISWAP_API_KEY.",
+    )
+    modes.add_argument(
         "--local-only",
         action="store_true",
-        help="Compare RPC modes without calling Uniswap's API.",
+        help="Compare RPC modes without calling Uniswap's API (default).",
     )
     parser.add_argument("--block", type=int, help="Local-only historical block")
     args = parser.parse_args()
-    if args.repeat < 1 or (
-        args.block is not None and (not args.local_only or args.block < 1)
-    ):
-        parser.error(
-            "Use positive repetitions and specify --block only with --local-only."
-        )
-    if not args.local_only and not os.getenv("UNISWAP_API_KEY"):
-        parser.error("Set UNISWAP_API_KEY or use --local-only.")
+    if args.repeat < 1:
+        parser.error("Use positive repetitions.")
+    if args.replay and (args.case or args.block is not None):
+        parser.error("--replay fixes the trade and block. Omit --case and --block.")
+    if args.block is not None and (args.live_api or args.block < 1):
+        parser.error("Use a positive --block only in RPC-only mode.")
+    if args.live_api and not os.getenv("UNISWAP_API_KEY"):
+        parser.error("Set UNISWAP_API_KEY for --live-api.")
     url = os.getenv("PROVIDER")
     if not url:
         parser.error("Set PROVIDER to the RPC URL.")
@@ -204,12 +242,16 @@ def main() -> int:
     chain = w3.eth.chain_id
     if chain not in (1, 42161, 10, 8453, 130):
         parser.error("Use Ethereum, Arbitrum, Optimism, Base or Unichain.")
+    if args.replay and chain != 1:
+        parser.error("--replay needs an Ethereum archive RPC.")
     tokens = get_tokens(_netid_to_name[chain])
     cases = args.case or [
         ("ETH", "USDC", "0.01"),
         ("ETH", "USDC", "1"),
         ("USDC", "ETH", "100"),
     ]
+    if args.replay:
+        cases = [("WBTC", "ETH", "0.00002516")]
     for i in range(args.repeat):
         for a, b, amount in cases:
             if a.upper() not in tokens or b.upper() not in tokens:
@@ -217,8 +259,16 @@ def main() -> int:
             src, dst = tokens[a.upper()], tokens[b.upper()]
             # Match the CLI's decimal scaling without reading a wallet.
             qty = to_base_units(parse_amount(amount), _token_decimals(w3, src))
-            block = (args.block or w3.eth.block_number) if args.local_only else None
-            row = compare(url, chain, src, dst, qty, block, reverse=bool(i % 2))
+            api = None
+            if args.replay:
+                api = parse_quote(PUBLISHED_QUOTE, chain, src, dst, qty)
+                api["source"] = "OpenAPI QuoteSuccess200"
+            elif args.live_api:
+                api = api_quote(chain, src, dst, qty)
+            block = api["block"] if api else (args.block or w3.eth.block_number)
+            row = compare(
+                url, chain, src, dst, qty, block, api=api, reverse=bool(i % 2)
+            )
             print(json.dumps(row), flush=True)
     return 0
 

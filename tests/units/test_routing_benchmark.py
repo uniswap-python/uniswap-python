@@ -48,7 +48,8 @@ def test_api_comparison_pins_block_and_preserves_exact_amounts(monkeypatch, api)
         }
 
     monkeypatch.setattr(bench, "measure", measure)
-    row = bench.compare("offline", 1, ETH, USDC, 10**16, None)
+    fresh = bench.api_quote(1, ETH, USDC, 10**16)
+    row = bench.compare("offline", 1, ETH, USDC, 10**16, fresh["block"], api=fresh)
     assert row["gross_delta"] == 123
     assert row["net_delta"] == -1
     assert "test-only" not in json.dumps(row)
@@ -113,3 +114,57 @@ def test_local_run_never_requires_api_and_detects_batch_mismatch(monkeypatch, ap
     with pytest.raises(ValueError, match="parity"):
         bench.compare("offline", 1, ETH, USDC, 10**16, 100, reverse=True)
     conn.request.assert_not_called()
+
+
+@pytest.mark.parametrize("replay", [False, True])
+def test_keyless_benchmarks(monkeypatch, capsys, replay):
+    monkeypatch.delenv("UNISWAP_API_KEY", raising=False)
+    monkeypatch.setenv("PROVIDER", "http://localhost")
+    args = ["--replay"] if replay else ["--case", "ETH", "USDC", "1"]
+    monkeypatch.setattr(bench.sys, "argv", ["benchmark", *args])
+    w3 = Mock()
+    w3.eth.chain_id = 1
+    w3.eth.block_number = 123
+    monkeypatch.setattr(bench, "Web3", lambda provider: w3)
+    monkeypatch.setattr(bench, "_token_decimals", lambda w3, src: 8 if replay else 18)
+    monkeypatch.setattr(bench, "HTTPSConnection", Mock(side_effect=AssertionError))
+
+    def measure(url, chain, src, dst, qty, block, *, batch, gas):
+        assert block == (22483653 if replay else 123)
+        assert qty == (2516 if replay else 10**18)
+        return {
+            "version": 4,
+            "path": [src, dst],
+            "fees": [500],
+            "output": 996320746321162,
+            "net": 500000000000000,
+        }
+
+    monkeypatch.setattr(bench, "measure", measure)
+    assert bench.main() == 0
+    row = json.loads(capsys.readouterr().out)
+    if replay:
+        assert row["api"]["source"] == "OpenAPI QuoteSuccess200"
+        assert "ms" not in row["api"]
+        assert row["gas_aware_gross_delta"] == 0
+        assert row["net_delta"] == -7212159511162
+    else:
+        assert row["api"] is None
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--replay", "--block", "1"],
+        ["--replay", "--case", "ETH", "USDC", "1"],
+        ["--live-api"],
+        ["--live-api", "--replay"],
+    ],
+)
+def test_invalid_benchmark_options_fail_before_rpc(monkeypatch, args):
+    monkeypatch.delenv("UNISWAP_API_KEY", raising=False)
+    monkeypatch.setenv("PROVIDER", "http://localhost")
+    monkeypatch.setattr(bench.sys, "argv", ["benchmark", *args])
+    monkeypatch.setattr(bench, "Web3", Mock(side_effect=AssertionError))
+    with pytest.raises(SystemExit, match="^2$"):
+        bench.main()
