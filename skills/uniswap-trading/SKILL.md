@@ -33,6 +33,12 @@ The same search powers `quote` and `swap`. Calls may observe different blocks.
 Preview with the intended wallet and ask for approval of the exact plan,
 including the router, path, amount, fees and minimum output.
 
+Use `--gas-aware` on `price`, `quote` or `swap` when comparing estimated
+proceeds after execution gas. Report the gross output and the separate
+`amount_out_after_gas` estimate. It excludes approvals and L2 data fees.
+Keep the same flags on confirmation. The minimum applies to gross output.
+If the RPC rejects batch requests, use `--no-batch`.
+
 Use input tokens for `quote` and `swap`. Both `1` and `1.0` mean one token.
 When reusing an integer from JSON, pass `--base-units` to avoid scaling it
 again. Never round a rejected amount. A fee of `0.3%` can also be written

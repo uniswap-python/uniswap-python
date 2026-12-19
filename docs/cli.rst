@@ -33,13 +33,75 @@ fees in millionths and, for v4, tick spacings.
   or native currency on v4. If that token is an endpoint, it tries USDC
   on Ethereum, Arbitrum, Base, Optimism and Unichain unless USDC is already
   in the pair. For each protocol it takes the highest-output first leg
-  and quotes the full path at each final fee tier.
+  and quotes the full path at each final fee tier in gross mode.
 * ``--version`` or ``UNISWAP_VERSION`` limits the search to one protocol.
   ``--fee`` selects direct pools at that tier. To query one pool, set
   both, for example ``unipy --version 3 price ETH USDC --fee 0.05%``.
 * The search skips reverting pools and prefers fewer hops on ties.
-  It does not split trades, mix protocols or subtract gas costs. Each
-  route adds RPC calls, so a pinned lookup is faster.
+  It does not split trades or mix protocols. HTTP providers receive groups
+  of up to ten independent quote calls at the same block. The router retries
+  serially for JSON-RPC errors -32600 and -32601. Use ``--no-batch``
+  on providers that reject JSON-RPC batches or require custom middleware.
+
+Ranking routes after gas
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+Use ``unipy quote ETH USDC 0.001 --gas-aware`` to rank by estimated output
+after execution gas. This can favor a cheaper route with a slightly smaller
+gross output. The search compares every first and second fee combination
+for each supported two-hop path. More comparisons cost more RPC calls.
+
+``price``, ``quote`` and ``swap`` accept the same flags. The default ranks by
+gross output. With either ranking, ``price`` prints the selected pool output.
+In JSON, ``amount_out_after_gas`` deducts ``gas_cost_out`` in output base units.
+It may be negative. The swap minimum still applies to the gross output.
+Use the same options to confirm a preview.
+
+The example below fixes the gas price at 1 gwei for ranking. Compare it
+with the preceding 0.001 ETH example. These are generated sample quotes.
+
+.. literalinclude:: _build/gas.txt
+   :language: console
+
+* The model uses the quote block's base fee plus median priority fee from
+  ``eth_feeHistory``. ``--gas-price-gwei`` supplies a rate and implies
+  ``--gas-aware``. It does not override the signing client's gas settings.
+* V2 uses 155,000 gas plus 60,000 for a second hop. V3 and v4 add 75,000
+  and 90,000 gas respectively to the on-chain quoter's pool estimates.
+  These are heuristics based on Ethereum fork simulations. Wallet state,
+  token behavior and deployments can change execution cost. Approvals
+  and L2 data fees are excluded.
+* Native and wrapped native output use a one-to-one conversion. For other
+  tokens the router uses the best direct quote for 0.01 native currency
+  at the same block among the active clients. It rounds gas costs up.
+  Missing conversion liquidity fails the lookup. A thin pool may distort
+  this estimate. It is not a price oracle.
+
+Benchmarking against Uniswap
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+From an installed checkout set ``PROVIDER`` and supply ``UNISWAP_API_KEY``
+through the environment. The script sends a read-only
+`Uniswap quote request <https://developers.uniswap.org/docs/api-reference/aggregator_quote>`_
+using a placeholder swapper, exact input, BEST_PRICE and v2/v3/v4 without
+hooks. It uses no wallet or signing key. For RPC-only comparisons add
+``--local-only``, optionally with ``--block``.
+
+.. code-block:: bash
+
+   python scripts/benchmark_routing.py --case ETH USDC 0.01 --case USDC ETH 100 --repeat 3
+   python scripts/benchmark_routing.py --local-only --case ETH DAI 1
+
+Use Ethereum, Arbitrum, Base, Optimism or Unichain. Each JSON line records a
+case at the API's block, or the selected RPC block in local mode. Serial and
+batched gross quotes must agree. Compare ``ms`` (elapsed milliseconds),
+``requests`` (provider dispatches), ``rpc_calls`` (individual RPC operations),
+paths and gas. Timing excludes initial case setup. Repetitions alternate the
+order of local modes. ``gross_delta`` and ``net_delta`` are local minus API in
+output base units. A positive value favors the local estimate. Net comparison
+uses each side's own gas model and is omitted as a number when the API
+does not report ``gasFeeQuote``. The API can search additional paths and split
+orders. Use an RPC that can read recent historical state.
 
 Migrating from 0.9.2
 ~~~~~~~~~~~~~~~~~~~~

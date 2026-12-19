@@ -371,7 +371,22 @@ def test_selected_route_simulates_on_universal_router(
         assert version is None or quote.version == version
         assert web3.eth.default_block == initial
         client.make_swap_input(**quote.swap_kwargs(client))
-    assert calls == ["execute"] * len(versions)
+    # On a pinned block, transport must not change the selected route or
+    # gas score. The reviewed gross output is the contract's slippage basis.
+    inputs = (web3, ETH_ADDRESS, USDC_ADDRESS, qty)
+    assert find_route(*inputs, batch=False) == find_route(*inputs)
+    gas = find_route(*inputs, gas_price_wei=10**9, block_number=block)
+    assert gas == find_route(
+        *inputs, batch=False, gas_price_wei=10**9, block_number=block
+    )
+    assert (
+        gas.gas_estimate and gas.gas_cost_out and gas.amount_out_after_gas is not None
+    )
+    assert gas.amount_out_after_gas == gas.amount_out - gas.gas_cost_out
+    params = gas.swap_kwargs(client)
+    assert params["qtycap"] == gas.amount_out
+    client.make_swap_input(**params)
+    assert calls == ["execute"] * (len(versions) + 1)
     assert web3.eth.block_number == block
 
 

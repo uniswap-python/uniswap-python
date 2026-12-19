@@ -8,8 +8,9 @@ from unittest.mock import patch
 from click.testing import CliRunner
 from web3 import Web3
 
-from uniswap import cli
+from uniswap import cli, price_routes
 from uniswap import cli_trading as trading
+from uniswap.route_quotes import Result
 from uniswap.token import ERC20Token
 from uniswap.tokens import tokens_mainnet
 
@@ -90,6 +91,19 @@ def unipy_examples():
         ):
             yield run_unipy(args)
 
+        def quotes(w3, clients, requests, block, batch):
+            # The best gross route costs more to execute than the v4 route.
+            return {
+                r: Result(
+                    clients[r.version].get_price_input(*r.path, r.qty, fee=r.fees[0]),
+                    90_000 if r.version == 3 else 40_000,
+                )
+                for r in requests
+            }
+
+        with patch.object(price_routes, "read_quotes", quotes):
+            yield run_unipy("--json price ETH USDC 0.001 --gas-price-gwei 1")
+
 
 def preview_examples():
     # Ignore ambient wallet, provider and policy settings, including during local builds.
@@ -121,7 +135,8 @@ def generate_examples(app):
     prices = list(unipy_examples())
     for name, examples in (
         ("routes", prices[:3]),
-        ("unipy", prices[3:]),
+        ("unipy", prices[3:-1]),
+        ("gas", prices[-1:]),
         ("preview", [preview]),
         ("agent", json_examples),
     ):
