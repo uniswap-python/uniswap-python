@@ -39,9 +39,25 @@ fees in millionths and, for v4, tick spacings.
   It does not split trades, mix protocols or subtract gas costs. Each
   route adds RPC calls, so a pinned lookup is faster.
 
+Migrating from 0.9.2
+~~~~~~~~~~~~~~~~~~~~
+
+The output of ``price`` is still a number. The pool behind it can change.
+To reproduce the previous v3 default, use
+``unipy --version 3 price ETH USDC --fee 0.3%``. Setting only the version
+still compares fees and routes. With v2, the old token-to-token lookup
+usually went through WETH. The search also considers a direct pair.
+Use an explicit Python path to require a particular intermediate token.
+
+The ``--quantity`` option still takes integer base units. The new positional
+amount is in tokens. The ``tokendb --metadata`` text output now uses hexadecimal
+addresses. For scripts, use ``unipy --json tokendb --metadata``.
+
 Only ``price`` searches routes. ``quote`` and ``swap`` still use the selected
 protocol and their own defaults (v3, 0.3% fee, tick spacing 60 on v4).
 They do not automatically execute the route shown by ``price``.
+The :ref:`Universal Router example <universal-router-routes>` shows how
+to inspect a route in Python and prepare its swap parameters.
 
 Quotes and swap previews
 ------------------------

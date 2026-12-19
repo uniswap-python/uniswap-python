@@ -17,7 +17,7 @@ from web3 import Web3
 from web3.middleware import ExtraDataToPOAMiddleware
 from web3.types import Nonce, RPCEndpoint
 
-from uniswap import Uniswap, Uniswap4
+from uniswap import Uniswap, Uniswap4, find_route
 from uniswap.constants import (
     ZERO_HOOK,
     _netid_to_name,
@@ -328,6 +328,37 @@ def test_unipy_v4_quote_and_dry_run(anvil: AnvilInstance, web3: Web3):
     assert plan["min_out"] == quote["amount_out"] * 99 // 100
     assert Decimal(plan["min_out_human"]) * ONE_USDC == plan["min_out"]
     assert plan["broadcast"] is False
+
+
+@pytest.mark.skipif(
+    current_network not in {"mainnet", "arbitrum"}, reason="CI ETH/USDC forks"
+)
+def test_selected_route_simulates_on_universal_router(
+    anvil: AnvilInstance, web3: Web3, monkeypatch
+):
+    """Run the actual Universal Router calldata as eth_call, never sign or mine."""
+    client = Uniswap4(anvil.eth_address, web3=web3)
+    initial = web3.eth.default_block
+    block = web3.eth.block_number
+    qty = ONE_ETH // 1000
+    calls = []
+
+    def simulate(function, params, **kwargs):
+        assert params["value"] == qty
+        function.call({"from": params["from"], "value": params["value"]})
+        calls.append(function.fn_name)
+
+    monkeypatch.setattr(client, "_build_and_send_tx", simulate)
+    # Ethereum has liquid test pairs for all three router command types.
+    versions = (None, 2, 3, 4) if current_network == "mainnet" else (None,)
+    for version in versions:
+        quote = find_route(web3, ETH_ADDRESS, USDC_ADDRESS, qty, version=version)
+        assert quote.amount_out > 0 and quote.block_number == block
+        assert version is None or quote.version == version
+        assert web3.eth.default_block == initial
+        client.make_swap_input(**quote.swap_kwargs(client))
+    assert calls == ["execute"] * len(versions)
+    assert web3.eth.block_number == block
 
 
 @contextmanager

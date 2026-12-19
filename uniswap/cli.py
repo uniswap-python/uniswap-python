@@ -11,15 +11,8 @@ from dotenv import dotenv_values, find_dotenv
 from web3 import Web3
 
 from . import cli_trading as trading
-from .constants import (
-    ETH_ADDRESS,
-    _netid_to_name,
-    _quoter_contract_addresses_v3,
-    _quoter_contract_addresses_v4,
-    _router_contract_addresses_v2,
-    _tick_spacing,
-)
-from .price_routes import best_price
+from .constants import ETH_ADDRESS, _netid_to_name, _tick_spacing
+from .price_routes import best_price, quote_clients
 from .token import BaseToken, ERC20Token
 from .tokens import get_tokens
 from .uniswap import Uniswap
@@ -170,22 +163,7 @@ def _price_clients(
         return {version: client}, network
 
     w3 = Web3(Web3.HTTPProvider(_read_provider(), request_kwargs={"timeout": 30}))
-    chain = w3.eth.chain_id
-    if int(w3.net.version) != chain:
-        raise trading.SafetyError("RPC network ID differs from chain ID")
-    network = _netid_to_name[chain]
-    clients: dict[int, Uniswap | Uniswap4] = {}
-    if network in _router_contract_addresses_v2 and fee in (None, 3000):
-        clients[2] = Uniswap(None, None, version=2, web3=w3)
-    if network in _quoter_contract_addresses_v3:
-        clients[3] = Uniswap(None, None, version=3, web3=w3)
-    if network in _quoter_contract_addresses_v4:
-        clients[4] = Uniswap4(ETH_ADDRESS, web3=w3)
-    if not clients:
-        raise trading.SafetyError(
-            f"No supported price clients on {network} for that fee"
-        )
-    return clients, network
+    return quote_clients(w3, version, fee)
 
 
 def _standard_fee(text: str) -> int:
@@ -259,7 +237,7 @@ def price(
     if ctx.find_root().params["json_output"]:
         result: dict[str, Any] = {
             "version": route.version,
-            "chain_id": uni.w3.eth.chain_id,
+            "chain_id": route.chain_id,
             "block_number": block,
             "route": route.path,
             "fees": route.fees,

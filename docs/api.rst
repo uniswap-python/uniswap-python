@@ -3,6 +3,15 @@ API Reference
 
 .. automodule:: uniswap
 
+Route selection
+---------------
+
+.. autofunction:: find_route
+
+.. autoclass:: RouteQuote
+   :members:
+
+
 Uniswap class
 -------------
 

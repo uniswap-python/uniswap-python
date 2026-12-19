@@ -35,6 +35,14 @@ def clients(monkeypatch):
         clients[version] = client
     monkeypatch.setattr(cli, "Uniswap", lambda *a, version, **kw: clients[version])
     monkeypatch.setattr(cli, "Uniswap4", lambda *a, **kw: clients[4])
+    monkeypatch.setattr(
+        cli,
+        "quote_clients",
+        lambda w3, version, fee: (
+            {v: c for v, c in clients.items() if v != 2 or fee in (None, 3000)},
+            "mainnet",
+        ),
+    )
     return clients
 
 
@@ -146,3 +154,86 @@ def test_all_routes_missing_or_rpc_failure(clients):
     clients[2].get_price_input.return_value = 7
     clients[4].get_price_input.side_effect = TimeoutError("provider down")
     assert "provider down" in price("price", "ETH", "USDC", expected=1)["error"]
+
+
+def selected_quote(version, path, fees, src=ETH_ADDRESS, dst=DAI):
+    from uniswap import RouteQuote
+
+    return RouteQuote(
+        version=version,
+        path=path,
+        fees=fees,
+        amount_out=721,
+        chain_id=1,
+        block_number=123,
+        input_token=src,
+        output_token=dst,
+        amount_in=10**15,
+    )
+
+
+@pytest.mark.parametrize("version", [2, 3])
+@pytest.mark.parametrize("native_input", [True, False])
+def test_legacy_router_parameters_restore_native_endpoints(
+    clients, version, native_input
+):
+    router = clients[4]
+    router.net_id = 1
+    router.position_manager_get_weth9.return_value = WETH
+    tokens = (ETH_ADDRESS, DAI) if native_input else (DAI, ETH_ADDRESS)
+    path = (WETH, USDC, DAI) if native_input else (DAI, USDC, WETH)
+    fees = (3000, 3000) if version == 2 else (500, 100)
+    quote = selected_quote(version, path, fees, *tokens)
+    params = quote.swap_kwargs(router)
+    assert params["route_legacy"] == [tokens[0], USDC, tokens[1]]
+    assert params.get("fees_legacy") == ([500, 100] if version == 3 else None)
+    assert params["qty"] == quote.amount_in and params["qtycap"] == quote.amount_out
+    assert quote.path == path
+    router.make_swap_input.assert_not_called()
+
+
+def test_v4_router_parameters_preserve_selected_pools(clients):
+    router = clients[4]
+    router.net_id = 1
+    direct = selected_quote(4, (ETH_ADDRESS, DAI), (500,))
+    pool = direct.swap_kwargs(router)["swap_pool_key"]
+    assert (pool.currency0, pool.currency1, pool.fee, pool.tick_spacing) == (
+        ETH_ADDRESS,
+        DAI,
+        500,
+        10,
+    )
+    multi = selected_quote(4, (ETH_ADDRESS, USDC, DAI), (3000, 100))
+    route = multi.swap_kwargs(router)["route"]
+    assert [(p.fee, p.tick_spacing, p.hooks) for p in route] == [
+        (3000, 60, ETH_ADDRESS),
+        (100, 1, ETH_ADDRESS),
+    ]
+    assert {route[1].currency0, route[1].currency1} == {DAI, USDC}
+    router.make_swap_input.assert_not_called()
+
+
+def test_router_rejects_chain_and_wrapped_currency_mismatch(clients):
+    quote = selected_quote(3, (WETH, DAI), (500,))
+    router = clients[4]
+    router.net_id = 42161
+    with pytest.raises(ValueError, match="same chain"):
+        quote.swap_kwargs(router)
+    router.net_id = 1
+    router.position_manager_get_weth9.return_value = USDC
+    with pytest.raises(ValueError, match="wrapped token"):
+        quote.swap_kwargs(router)
+    router.make_swap_input.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "overrides", [{"qty": 0}, {"qty": 1.1}, {"version": 1}, {"fee": 123}]
+)
+def test_route_rejects_invalid_input_without_rpc(overrides):
+    from uniswap import find_route
+
+    w3 = Mock()
+    params = {"qty": 1, **overrides}
+    with pytest.raises(ValueError):
+        find_route(w3, ETH_ADDRESS, DAI, **params)
+    assert not w3.mock_calls

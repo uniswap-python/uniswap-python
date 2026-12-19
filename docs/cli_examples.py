@@ -65,11 +65,17 @@ def unipy_examples():
         patch.object(cli, "Uniswap", Mainnet),
         patch.object(cli, "Uniswap4", MainnetV4),
         patch.dict(os.environ, PROVIDER="offline"),
-        patch.object(cli, "Web3") as web3,
+        patch.object(cli, "Web3"),
+        patch.object(
+            cli,
+            "quote_clients",
+            return_value=(
+                {2: Mainnet(version=2), 3: Mainnet(), 4: MainnetV4()},
+                "mainnet",
+            ),
+        ),
     ):
         os.environ.pop("UNISWAP_VERSION", None)
-        web3.return_value.eth.chain_id = 1
-        web3.return_value.net.version = "1"
         for args in (
             "price ETH USDC",
             "price ETH USDC 0.001",
