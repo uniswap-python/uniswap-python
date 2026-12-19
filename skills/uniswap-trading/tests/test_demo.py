@@ -56,9 +56,9 @@ def test_demo_cli_and_safety(tmp_path, version, chain_id, broadcast):
     assert [call[3] for call in calls] == ["status", "quote", "swap"]
     assert all(call[:3] == ["--json", "--version", str(version)] for call in calls)
     assert all("--broadcast" not in call for call in calls)
-    assert calls[1][4:7] == ["ETH", "USDC", "1000000000000000"]
+    assert calls[1][4:7] == ["ETH", "USDC", "0.001"]
     if version == 4:
-        assert calls[1][7:] == ["--fee", "3000", "--tick-spacing", "60"]
+        assert calls[1][7:] == ["--fee", "0.3%", "--tick-spacing", "60"]
         assert calls[2][7:] == calls[1][7:]
 
 

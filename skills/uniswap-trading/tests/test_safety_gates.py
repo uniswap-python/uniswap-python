@@ -160,6 +160,26 @@ class TestCLI:
         monkeypatch.delenv("UNISWAP_AGENT_RPC", raising=False)
         assert CliRunner().invoke(cli.main, ["--json", "status"]).exit_code == 2
 
+    @pytest.mark.parametrize("command", ["quote", "swap"])
+    def test_legacy_script_keeps_integer_base_units(self, monkeypatch, command):
+        import runpy
+        from unittest.mock import Mock
+
+        client = Mock()
+        client.w3.eth.chain_id = 1
+        client.get_price_input.return_value = 10
+        monkeypatch.setenv("PROVIDER", "offline")
+        monkeypatch.setenv("UNISWAP_VERSION", "4")
+        monkeypatch.setattr(agent, "_connect", lambda *a: client)
+        monkeypatch.setattr(agent, "_token_decimals", lambda *_: 18)
+        monkeypatch.setattr(
+            sys, "argv", [str(_SCRIPT), "--json", command, "ETH", "USDC", "1"]
+        )
+        with pytest.raises(SystemExit) as exc:
+            runpy.run_path(str(_SCRIPT), run_name="__main__")
+        assert exc.value.code == 0
+        assert client.get_price_input.call_args.kwargs["qty"] == 1
+
     def test_broadcast_without_key_exits_2(self, monkeypatch):
         monkeypatch.setenv("PROVIDER", "http://localhost:1")
         monkeypatch.delenv("UNISWAP_AGENT_PRIVATE_KEY", raising=False)
@@ -190,7 +210,7 @@ class TestCLI:
                 "swap",
                 "ETH",
                 "USDC",
-                "1000000000000000",
+                "1000000000000000" if entry == [str(_SCRIPT)] else "0.001",
                 *flags,
             ],
             env={
@@ -246,10 +266,22 @@ class TestTransactionResults:
         result = run_json(
             monkeypatch,
             self.config(),
-            ["--version", "4", "swap", "ETH", "USDC", "1000", "--broadcast"],
+            [
+                "--version",
+                "4",
+                "swap",
+                "ETH",
+                "USDC",
+                "0.001",
+                "--fee",
+                "0.3%",
+                "--broadcast",
+            ],
         )
         _, params = decode(["bytes", "bytes[]"], encoded[0])
         swap = decode(v4_actions_abis["SWAP_EXACT_IN_SINGLE"], params[0])[0]
+        assert swap[0][2] == 3000
+        assert swap[2] == result["qty_in"] == 10**15
         assert swap[3] == result["min_out"] == quote * 99 // 100
 
     @pytest.mark.parametrize("version", [2, 3])

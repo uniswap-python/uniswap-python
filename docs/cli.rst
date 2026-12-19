@@ -19,12 +19,20 @@ without a wallet or private key.
 
    export PROVIDER=https://ethereum-sepolia-rpc.publicnode.com
 
-Use ``quote`` for an exact input in base units. This example quotes 0.001 ETH
-(10¹⁵ wei) in USDC. The docs build runs the commands with fixed sample
-data, so live quotes will vary.
+Use ``quote`` to see how much USDC you could get for 0.001 ETH. The docs
+build runs the commands with fixed sample data, so live quotes will vary.
 
 .. literalinclude:: _build/preview.txt
    :language: console
+
+Both ``quote`` and ``swap`` take amounts in input tokens. For ETH, ``1``
+and ``1.0`` both mean one ETH. Pass ``--base-units`` to enter an integer
+in the smallest unit instead. For example, ``1 --base-units`` means one
+wei. The CLI rejects amounts that would require rounding.
+
+Specify the pool fee as a percentage (``0.3%``), a decimal fraction
+(``0.003``) or an integer in millionths (``3000``). All three select the
+same fee. On v4 the tick spacing also identifies the pool.
 
 Add ``--json`` to get the same quote as structured data. The ``swap``
 preview also shows the minimum output after 1% slippage.
@@ -43,7 +51,8 @@ Prices and token metadata
 Switch ``PROVIDER`` to an Ethereum mainnet RPC URL for these examples.
 Use ``price`` for a single number. By default it quotes one whole input
 token. Compare the first two commands to see the same quote in DAI and
-in base units (``--raw``).
+in base units (``--raw``). To change the input, use ``--amount 0.001`` for
+0.001 tokens or the existing ``--quantity`` option for integer base units.
 
 .. literalinclude:: _build/unipy.txt
    :language: console

@@ -17,7 +17,11 @@ can run `unipy --help` in the same environment.
 
 Any agent that can run commands and read JSON can invoke `unipy --json`
 from any directory. The old `scripts/uniswap_agent.py` entry point forwards
-to the installed CLI for compatibility and keeps its v3 default.
+to the installed CLI and keeps its v3 default and integer base-unit inputs.
+When migrating `quote` or `swap` to `unipy`, **add `--base-units` to keep
+the same input amount** or convert it to tokens. For example, use
+`unipy --version 4 quote ETH USDC 0.001 --fee 0.3%` on Sepolia.
+
 On success, the CLI writes a JSON object to stdout and exits with code 0.
 On failure, it writes the error to stderr and exits with code 1 for a
 runtime error or 2 for invalid usage or a safety refusal.
@@ -59,7 +63,7 @@ DEMO_BROADCAST=1 ./demo_sepolia_v4.sh
 
 It uses the same 0.001 native ETH input, USDC output, 1% slippage, chain check,
 receipt check, and before/after balances as the v2 script. The single-hop v4
-PoolKey is native ETH / USDC, **fee 3000, tick spacing 60, zero hooks**.
+PoolKey is native ETH / USDC, **fee 0.3%, tick spacing 60, zero hooks**.
 No WETH wrapping or ERC-20/Permit2 approval is needed for native input.
 The demo uses the library's Sepolia deployments. The missing
 PositionDescriptor is optional for quoting and swapping.

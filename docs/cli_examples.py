@@ -63,8 +63,8 @@ def unipy_examples():
             "--version 3 price WETH DAI",
             "--version 3 price --raw WETH DAI",
             "--version 3 price WETH 0xdac17f958d2ee523a2206206994597c13d831ec7",
-            "--version 3 price --fee 500 ETH USDC",
-            "--version 4 price --fee 100 DAI USDC",
+            "--version 3 price --fee 0.05% ETH USDC",
+            "--version 4 price --fee 0.01% DAI USDC",
             "--version 3 token 0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
             "--version 3 tokendb --metadata",
         ):
@@ -86,7 +86,7 @@ def preview_examples():
         client = connect.return_value
         client.w3.eth.chain_id = 11155111
         client.get_price_input.return_value = 3_125_000
-        trade = "ETH USDC 1000000000000000 --fee 3000 --tick-spacing 60"
+        trade = "ETH USDC 0.001 --fee 0.3% --tick-spacing 60"
         yield run_unipy(f"--version 4 quote {trade}")
         for command in ("quote", "swap"):
             yield run_unipy(f"--json --version 4 {command} {trade}")

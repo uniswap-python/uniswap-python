@@ -25,24 +25,29 @@ balances and sends. Status, quotes and previews need only `PROVIDER`.
 
 ## Commands
 
+Use input tokens for `quote` and `swap`. Both `1` and `1.0` mean one token.
+When reusing an integer from JSON, pass `--base-units` to avoid scaling it
+again. Never round a rejected amount. A fee of `0.3%` can also be written
+as `0.003` or `3000` millionths.
+
 ```bash
 # Connectivity + wallet overview on Sepolia
 unipy --json --version 2 status
 
 # Sepolia quote and dry-run: 0.001 native ETH to USDC, no approval needed
-unipy --json --version 2 quote ETH USDC 1000000000000000
-unipy --json --version 2 swap ETH USDC 1000000000000000
+unipy --json --version 2 quote ETH USDC 0.001
+unipy --json --version 2 swap ETH USDC 0.001
 
 # Check the configured wallet's balance
 unipy --json --version 2 balance USDC
 
 # Send only when the user authorizes this testnet transaction and funds the wallet
-unipy --json --version 2 swap ETH USDC 1000000000000000 --broadcast
+unipy --json --version 2 swap ETH USDC 0.001 --broadcast
 
 # Uniswap v4 on a supported production network (set PROVIDER accordingly)
 # Single-hop; pool identified by fee + tick spacing
 unipy --json --version 4 \
-    quote WETH USDC 10000000000000000 --fee 3000 --tick-spacing 60
+    quote WETH USDC 0.01 --fee 0.3% --tick-spacing 60
 ```
 
 On Sepolia use native `ETH` for this v2 demo. The `WETH` alias names the v3
@@ -72,7 +77,7 @@ for the tested deployment, fork replay, and public-testnet acceptance evidence.
 For the equivalent synchronous v4 path, run `./demo_sepolia_v4.sh` (dry-run)
 or, with explicit authorization and a funded dedicated Sepolia wallet,
 `DEMO_BROADCAST=1 ./demo_sepolia_v4.sh`. It uses native ETH → USDC with fee
-3000, tick spacing 60, and zero hooks; no approval is required. Sepolia's
+0.3%, tick spacing 60, and zero hooks; no approval is required. Sepolia's
 missing PositionDescriptor is non-critical for this path. Both balance reads
 and swapping use `Uniswap4`.
 
@@ -88,7 +93,7 @@ stderr with `error` and `kind` fields. Exit code 2 means invalid usage
 Exit code 1 indicates a runtime error (`runtime`). Never retry a broadcast
 automatically.
 
-Amounts are integers in the token's base units (wei for ETH/WETH: 1 ETH =
+JSON amounts are integers in the token's base units (wei for ETH/WETH: 1 ETH =
 10^18). Where token decimals are readable on-chain, outputs also carry
 advisory `<field>_human` (decimal string) and `decimals_<field>` companions —
 prefer those when showing humans, but treat the integer fields as the source

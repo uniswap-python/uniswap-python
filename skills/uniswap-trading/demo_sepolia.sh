@@ -5,7 +5,7 @@ set -euo pipefail
 
 CLI=(unipy --json --version 2)
 export PROVIDER="${SEPOLIA_RPC:-https://ethereum-sepolia-rpc.publicnode.com}"
-QTY=1000000000000000
+QTY=0.001
 
 # Refuse another chain even if it is accepted by the general-purpose wrapper.
 status=$("${CLI[@]}" status)

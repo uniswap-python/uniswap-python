@@ -274,7 +274,9 @@ def test_unipy_v4_quote_and_dry_run(anvil: AnvilInstance, web3: Web3):
     token_out = "USDC" if current_network == "mainnet" else USDC_ADDRESS
     token_in = "ETH" if current_network == "mainnet" else ETH_ADDRESS
 
-    def run(command: str):
+    def run(command: str, *, raw: bool = False):
+        amount = [str(ONE_ETH // 1000), "--base-units"] if raw else ["0.001"]
+        fee = str(ETH_USDC_FEE) if raw else f"{Decimal(ETH_USDC_FEE) / 10000}%"
         result = subprocess.run(
             [
                 sys.executable,
@@ -285,9 +287,9 @@ def test_unipy_v4_quote_and_dry_run(anvil: AnvilInstance, web3: Web3):
                 command,
                 token_in,
                 token_out,
-                str(ONE_ETH // 1000),
+                *amount,
                 "--fee",
-                str(ETH_USDC_FEE),
+                fee,
                 "--tick-spacing",
                 str(ETH_USDC_TICK_SPACING),
             ],
@@ -304,6 +306,8 @@ def test_unipy_v4_quote_and_dry_run(anvil: AnvilInstance, web3: Web3):
     block = web3.eth.block_number
     quote = run("quote")
     plan = run("swap")
+    assert quote == run("quote", raw=True)
+    assert plan == run("swap", raw=True)
     assert web3.eth.block_number == block
     for result in (quote, plan):
         assert result["chain_id"] == web3.eth.chain_id

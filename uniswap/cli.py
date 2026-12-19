@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+from fractions import Fraction
 from typing import Any, NoReturn
 
 import click
@@ -147,6 +148,13 @@ def _token_data(token: BaseToken) -> dict[str, Any]:
     return data
 
 
+def _standard_fee(text: str) -> int:
+    fee = trading.parse_fee(text)
+    if fee not in _tick_spacing:
+        raise click.BadParameter("use 0.01%, 0.05%, 0.3% or 1% for price")
+    return fee
+
+
 @main.command()
 @click.argument("token_in")
 @click.argument("token_out")
@@ -154,14 +162,21 @@ def _token_data(token: BaseToken) -> dict[str, Any]:
 @click.option(
     "--quantity",
     type=click.IntRange(min=1),
-    help="Input in base units. Defaults to one whole input token.",
+    help="Input in integer base units. Cannot be combined with --amount.",
+)
+@click.option(
+    "--amount",
+    type=trading.parse_amount,
+    metavar="TOKENS",
+    help="Input in tokens, e.g. 0.001. Defaults to one token.",
 )
 @click.option(
     "--fee",
-    type=click.Choice([str(f) for f in _tick_spacing]),
-    default="3000",
+    type=_standard_fee,
+    metavar="FEE",
+    default="0.3%",
     show_default=True,
-    help="Pool fee in millionths (3000 = 0.3%). Ignored by v1 and v2. V4 uses standard tick spacing and no hooks.",
+    help="Pool fee (0.3%, 0.003 or 3000 millionths). Ignored by v1 and v2. V4 uses standard tick spacing and no hooks.",
 )
 @click.pass_context
 def price(
@@ -170,23 +185,26 @@ def price(
     token_out: str,
     raw: bool,
     quantity: int | None,
-    fee: str,
+    amount: Fraction | None,
+    fee: int,
 ) -> dict[str, Any] | None:
     """Quote TOKEN_IN in TOKEN_OUT. Use quote for an explicit v4 tick spacing."""
+    if quantity is not None and amount is not None:
+        raise click.UsageError("Choose either --amount or --quantity.")
     uni, network = _read_client(ctx.obj)
     src = trading.resolve_token(token_in, network, use_token_db=True)
     dst = trading.resolve_token(token_out, network, use_token_db=True)
     if quantity is None:
         decimals = 18 if src == ETH_ADDRESS else uni.get_token(src).decimals
-        quantity = 10**decimals
-    amount = trading.quote_input(
+        quantity = trading.to_base_units(amount or Fraction(1), decimals)
+    amount_out = trading.quote_input(
         uni,
         ctx.obj,
         src,
         dst,
         quantity,
-        int(fee) if ctx.obj >= 3 else FeeTier.TIER_3000,
-        _tick_spacing[int(fee)],
+        fee if ctx.obj >= 3 else FeeTier.TIER_3000,
+        _tick_spacing[fee],
     )
 
     decimals = 18 if raw or dst == ETH_ADDRESS else uni.get_token(dst).decimals
@@ -195,12 +213,12 @@ def price(
             "token_in": src,
             "token_out": dst,
             "qty_in": quantity,
-            "amount_out": amount,
+            "amount_out": amount_out,
         }
         if not raw:
             trading.add_units(result, "amount_out", decimals)
         return result
-    click.echo(amount if raw else amount / 10**decimals)
+    click.echo(amount_out if raw else amount_out / 10**decimals)
     return None
 
 

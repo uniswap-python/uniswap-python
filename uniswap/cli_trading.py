@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
@@ -95,14 +96,75 @@ def _token_decimals(w3: Any, token: str) -> int | None:
         return None
 
 
-def _humanize(amounts: dict[str, Any], w3: Any, tokens: dict[str, str]) -> None:
+def _decimal(text: str) -> Fraction:
+    # Parse the original digits without float rounding or a decimal context.
+    if not re.fullmatch(r"(?:[0-9]+|[0-9]*\.[0-9]+)", text):
+        raise click.BadParameter("use an integer or a decimal such as 0.001")
+    return Fraction(text)
+
+
+def parse_amount(text: str) -> Fraction:
+    value = _decimal(text)
+    if value <= 0:
+        raise click.BadParameter("amount must be positive")
+    return value
+
+
+def _parse_quantity(text: str, base_units: bool) -> int | Fraction:
+    if base_units:
+        if not re.fullmatch(r"[0-9]+", text) or int(text) == 0:
+            raise click.BadParameter(
+                "base units must be a positive integer", param_hint="QTY"
+            )
+        return int(text)
+    return parse_amount(text)
+
+
+def to_base_units(quantity: int | Fraction, decimals: int | None) -> int:
+    """Scale token amounts exactly. Explicit raw integers need no metadata."""
+    if isinstance(quantity, int):
+        return quantity
+    if decimals is None:
+        raise SafetyError(
+            "Cannot read input token decimals. Supply an integer with --base-units."
+        )
+    scaled: Fraction = quantity * 10**decimals
+    if scaled.denominator != 1:
+        raise click.BadParameter(
+            f"input token supports only {decimals} decimal places",
+            param_hint="quantity",
+        )
+    return scaled.numerator
+
+
+def parse_fee(text: str) -> int:
+    """Convert 0.3%, 0.003 or 3000 to the same integer pool fee."""
+    fee = _decimal(text.removesuffix("%"))
+    if text.endswith("%"):
+        fee *= 10_000
+    elif "." in text:
+        if fee >= 1:
+            raise click.BadParameter("use a fraction below 1 or an explicit percentage")
+        fee *= 1_000_000
+    if fee.denominator != 1 or not 0 <= fee <= 1_000_000:
+        raise click.BadParameter("use a fee from 0% to 100% in whole millionths")
+    return fee.numerator
+
+
+def _humanize(
+    amounts: dict[str, Any],
+    w3: Any,
+    tokens: dict[str, str],
+    *,
+    known_decimals: dict[str, int | None] | None = None,
+) -> None:
     """Annotate an output dict with decimals + human-readable amounts.
 
     ``tokens`` maps an existing amount key (e.g. "qty_in") to the token
     address it is denominated in. Adds ``<key>_human`` and ``decimals_<key>``
     fields; skips silently when decimals can't be read (advisory data must
     never break the machine-readable core)."""
-    cache: dict[str, int | None] = {}
+    cache = known_decimals or {}
     for key, token in tokens.items():
         if token not in cache:
             cache[token] = _token_decimals(w3, token)
@@ -238,12 +300,18 @@ def _trade_args(func: Callable[..., Any]) -> Callable[..., Any]:
     )(func)
     func = click.option(
         "--fee",
-        type=int,
-        default=3000,
+        type=parse_fee,
+        metavar="FEE",
+        default="0.3%",
         show_default=True,
-        help="Pool fee in millionths (v3/v4).",
+        help="Pool fee (v3/v4). Use 0.3%, 0.003 or 3000 millionths.",
     )(func)
-    func = click.argument("qty", type=click.IntRange(min=1))(func)
+    func = click.option(
+        "--base-units",
+        is_flag=True,
+        help="Read QTY as an integer in base units (wei for ETH).",
+    )(func)
+    func = click.argument("qty")(func)
     func = click.argument("token_out")(func)
     return click.argument("token_in")(func)
 
@@ -302,27 +370,41 @@ def status(version: int) -> dict[str, Any]:
 @_trade_args
 @click.pass_obj
 def quote(
-    version: int, token_in: str, token_out: str, qty: int, fee: int, tick_spacing: int
+    version: int,
+    token_in: str,
+    token_out: str,
+    qty: str,
+    base_units: bool,
+    fee: int,
+    tick_spacing: int,
 ) -> dict[str, Any]:
-    """Quote an exact input QTY in base units (wei for ETH)."""
+    """Quote QTY input tokens (for example 1 or 0.001)."""
+    quantity = _parse_quantity(qty, base_units)
     cfg = _config(version)
     client = _connect(cfg, version)
     chain_id = int(client.w3.eth.chain_id)
     check_version_supported(version, chain_id)
     token_in = resolve_token(token_in, _network(chain_id))
     token_out = resolve_token(token_out, _network(chain_id))
+    decimals = _token_decimals(client.w3, token_in)
+    qty_in = to_base_units(quantity, decimals)
     amount_out = quote_input(
-        client, version, token_in, token_out, qty, fee, tick_spacing
+        client, version, token_in, token_out, qty_in, fee, tick_spacing
     )
     result = {
         "chain_id": chain_id,
         "version": version,
         "token_in": token_in,
         "token_out": token_out,
-        "qty_in": qty,
+        "qty_in": qty_in,
         "amount_out": amount_out,
     }
-    _humanize(result, client.w3, {"qty_in": token_in, "amount_out": token_out})
+    _humanize(
+        result,
+        client.w3,
+        {"qty_in": token_in, "amount_out": token_out},
+        known_decimals={token_in: decimals},
+    )
     return result
 
 
@@ -341,14 +423,16 @@ def swap(
     version: int,
     token_in: str,
     token_out: str,
-    qty: int,
+    qty: str,
+    base_units: bool,
     fee: int,
     tick_spacing: int,
     slippage: float,
     broadcast: bool,
     allow_mainnet: bool,
 ) -> dict[str, Any]:
-    """Preview a swap of QTY base units. Pass --broadcast to send."""
+    """Preview a swap of QTY input tokens. Pass --broadcast to send."""
+    quantity = _parse_quantity(qty, base_units)
     cfg = _config(version)
     check_broadcast_allowed(broadcast, cfg.private_key)
     check_slippage(slippage, cfg.max_slippage)
@@ -359,8 +443,12 @@ def swap(
         check_broadcast_chain_allowed(chain_id, cfg.allow_mainnet, allow_mainnet)
     token_in = resolve_token(token_in, _network(chain_id))
     token_out = resolve_token(token_out, _network(chain_id))
+    decimals = _token_decimals(client.w3, token_in)
+    qty_in = to_base_units(quantity, decimals)
 
-    quoted = quote_input(client, version, token_in, token_out, qty, fee, tick_spacing)
+    quoted = quote_input(
+        client, version, token_in, token_out, qty_in, fee, tick_spacing
+    )
     tolerance = Fraction(str(slippage))
     min_out = (
         quoted * (tolerance.denominator - tolerance.numerator) // tolerance.denominator
@@ -372,7 +460,7 @@ def swap(
         "version": version,
         "token_in": token_in,
         "token_out": token_out,
-        "qty_in": qty,
+        "qty_in": qty_in,
         "quoted_out": quoted,
         minimum_key: min_out,
         "slippage": slippage,
@@ -382,6 +470,7 @@ def swap(
         plan,
         client.w3,
         {"qty_in": token_in, "quoted_out": token_out, minimum_key: token_out},
+        known_decimals={token_in: decimals},
     )
     if version != 4:
         plan["minimum_note"] = (
@@ -406,11 +495,11 @@ def swap(
         # The CLI already applied slippage; do not reduce the minimum twice.
         client.set_max_slippage(0)
         tx_hash = client.make_swap_input(
-            token_in, token_out, qty, min_out, swap_pool_key=pool_key
+            token_in, token_out, qty_in, min_out, swap_pool_key=pool_key
         )
     else:
         tx_hash = client.make_trade(
-            token_in, token_out, qty, fee=fee, slippage=slippage
+            token_in, token_out, qty_in, fee=fee, slippage=slippage
         )
     plan["tx_hash"] = tx_hash.hex() if hasattr(tx_hash, "hex") else str(tx_hash)
     return plan

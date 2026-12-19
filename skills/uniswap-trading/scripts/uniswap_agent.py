@@ -4,5 +4,11 @@
 from uniswap.cli import main
 
 if __name__ == "__main__":
-    # The original script defaulted to v3 regardless of UNISWAP_VERSION.
-    main(default_map={"version": "3"})
+    # Preserve both the original v3 default and integer base-unit inputs.
+    main(
+        default_map={
+            "version": "3",
+            "quote": {"base_units": True},
+            "swap": {"base_units": True},
+        }
+    )

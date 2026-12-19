@@ -43,8 +43,8 @@ def invoke_json(*args, expected=0):
 
 def test_quote_price_and_preview_keep_exact_base_units(client):
     price = invoke_json("price", "ETH", "USDC")
-    quote = invoke_json("quote", "ETH", "USDC", str(10**18))
-    preview = invoke_json("swap", "ETH", "USDC", str(10**18))
+    quote = invoke_json("quote", "ETH", "USDC", "1")
+    preview = invoke_json("swap", "ETH", "USDC", "1")
     assert (
         quote["amount_out"]
         == price["amount_out"]
@@ -58,7 +58,7 @@ def test_quote_price_and_preview_keep_exact_base_units(client):
     )
     assert preview["broadcast"] is False
     client.make_trade.assert_not_called()
-    terminal = CliRunner().invoke(cli.main, ["quote", "ETH", "USDC", str(10**18)])
+    terminal = CliRunner().invoke(cli.main, ["quote", "ETH", "USDC", "1"])
     assert terminal.exit_code == 0
     assert (
         f"{quote['amount_out_human']} USDC ({quote['amount_out']} base units)"
@@ -149,3 +149,76 @@ def test_trade_rejects_substitute_assets():
     # The Polygon test database uses another token as a stand-in for DAI.
     with pytest.raises(cli_trading.SafetyError, match="pass a 0x address"):
         cli_trading.resolve_token("DAI", "polygon")
+
+
+@pytest.mark.parametrize("value", ["3000", "0.003", "0.30%", ".3%"])
+def test_equivalent_fee_inputs(client, value):
+    invoke_json("price", "ETH", "USDC", "--fee", value)
+    assert client.get_price_input.call_args.kwargs["fee"] == 3000
+
+
+@pytest.mark.parametrize(
+    "value", ["nan", "1e-3", "0.00001%", "0.0000001", "101%", "0.3%%"]
+)
+def test_invalid_fee_fails_before_network(client, value):
+    error = invoke_json("price", "ETH", "USDC", "--fee", value, expected=2)
+    assert error["kind"] == "usage"
+    client.constructor.assert_not_called()
+
+
+def test_price_requires_standard_fee(client):
+    error = invoke_json("price", "ETH", "USDC", "--fee", "0.1234%", expected=2)
+    assert error["kind"] == "usage"
+    client.constructor.assert_not_called()
+
+
+@pytest.mark.parametrize("command", ["quote", "swap"])
+@pytest.mark.parametrize("token,decimals", [("ETH", 18), ("USDC", 6)])
+def test_whole_tokens_are_independent_of_decimal_point(
+    client, command, token, decimals
+):
+    pair = [command, token, "DAI"]
+    one = invoke_json(*pair, "1")
+    assert one["qty_in"] == 10**decimals
+    assert one == invoke_json(*pair, "1.0")
+    assert one == invoke_json(*pair, str(10**decimals), "--base-units")
+    assert invoke_json(*pair, "1", "--base-units")["qty_in"] == 1
+
+
+@pytest.mark.parametrize("command", ["quote", "swap"])
+def test_quantity_and_pool_fee_are_exact(client, command):
+    pair = [command, "USDC", "ETH"]
+    decimal = invoke_json(*pair, "12345678901234567890123.000001", "--fee", "0.05%")
+    raw = 12345678901234567890123000001
+    assert client.get_price_input.call_args.kwargs == {"qty": raw, "fee": 500}
+    assert decimal["qty_in"] == raw
+    assert decimal == invoke_json(*pair, str(raw), "--base-units", "--fee", "500")
+    assert decimal == invoke_json(*pair, str(raw), "--base-units", "--fee", "0.0005")
+
+
+@pytest.mark.parametrize(
+    "args", [["1.0", "--base-units"], ["1.0000001"], ["1e6"], ["NaN"], ["0.0"]]
+)
+def test_bad_amount_never_reaches_quote_or_send(client, args):
+    error = invoke_json("swap", "USDC", "ETH", *args, expected=2)
+    assert error["kind"] == "usage"
+    client.get_price_input.assert_not_called()
+    client.make_trade.assert_not_called()
+
+
+def test_missing_decimals_requires_explicit_base_units(client, monkeypatch):
+    monkeypatch.setattr(cli_trading, "_token_decimals", lambda *_: None)
+    error = invoke_json("quote", "USDC", "ETH", "1", expected=2)
+    assert error["kind"] == "safety"
+    assert "--base-units" in error["error"]
+    client.get_price_input.assert_not_called()
+    assert invoke_json("quote", "USDC", "ETH", "1", "--base-units")["qty_in"] == 1
+
+
+def test_price_amount_and_legacy_quantity(client):
+    args = ["price", "USDC", "ETH"]
+    assert invoke_json(*args, "--amount", "1.000001")["qty_in"] == 1000001
+    assert invoke_json(*args, "--amount", "1")["qty_in"] == 10**6
+    assert invoke_json(*args, "--quantity", "1")["qty_in"] == 1
+    error = invoke_json(*args, "--quantity", "1", "--amount", "1", expected=2)
+    assert error["kind"] == "usage"

@@ -5,8 +5,8 @@ set -euo pipefail
 
 CLI=(unipy --json --version 4)
 export PROVIDER="${SEPOLIA_RPC:-https://ethereum-sepolia-rpc.publicnode.com}"
-QTY=1000000000000000
-POOL=(--fee 3000 --tick-spacing 60)
+QTY=0.001
+POOL=(--fee 0.3% --tick-spacing 60)
 
 status=$("${CLI[@]}" status)
 python3 - "$status" <<'PYTHON'
@@ -20,7 +20,7 @@ print(json.dumps(status, indent=2))
 PYTHON
 
 # v4 uses native ETH directly, not WETH. No token approval is needed.
-# PoolKey: ETH/USDC, fee 3000, tick spacing 60, zero hooks.
+# PoolKey: ETH/USDC, fee 0.3%, tick spacing 60, zero hooks.
 echo "== Sepolia v4: quote and dry-run 0.001 ETH -> USDC =="
 "${CLI[@]}" quote ETH USDC "$QTY" "${POOL[@]}"
 "${CLI[@]}" swap ETH USDC "$QTY" "${POOL[@]}"
