@@ -1,7 +1,6 @@
 """Generate console transcripts with the real parsers and offline chain data."""
 
-import io
-from contextlib import redirect_stdout
+import os
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -9,8 +8,8 @@ from unittest.mock import patch
 from click.testing import CliRunner
 from web3 import Web3
 
-import uniswap_agent as agent
 from uniswap import cli
+from uniswap import cli_trading as trading
 from uniswap.token import ERC20Token
 from uniswap.tokens import tokens_mainnet
 
@@ -47,13 +46,18 @@ class MainnetV4(Mainnet):
         self.w3 = SimpleNamespace(eth=SimpleNamespace(chain_id=1))
 
 
+def run_unipy(args):
+    result = CliRunner().invoke(cli.main, args.split(), prog_name="unipy")
+    if result.exit_code:
+        raise RuntimeError(f"unipy {args}: {result.output}") from result.exception
+    return f"$ unipy {args}\n{result.stdout.rstrip()}"
+
+
 def unipy_examples():
-    runner = CliRunner()
     with (
         patch.object(cli, "Uniswap", Mainnet),
         patch.object(cli, "Uniswap4", MainnetV4),
-        patch.object(cli, "_netname", None),
-        patch.object(cli, "load_dotenv"),
+        patch.dict(os.environ, PROVIDER="offline"),
     ):
         for args in (
             "--version 3 price WETH DAI",
@@ -64,48 +68,40 @@ def unipy_examples():
             "--version 3 token 0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
             "--version 3 tokendb --metadata",
         ):
-            result = runner.invoke(cli.main, args.split(), prog_name="unipy")
-            if result.exit_code:
-                raise RuntimeError(
-                    f"unipy {args}: {result.output}"
-                ) from result.exception
-            yield f"$ unipy {args}\n{result.stdout.rstrip()}"
+            yield run_unipy(args)
 
 
-def agent_examples():
+def preview_examples():
     # Ignore ambient wallet, provider and policy settings, including during local builds.
-    config = agent.Config("offline", None, None, False, agent.DEFAULT_MAX_SLIPPAGE)
+    config = trading.Config("offline", None, None, False, trading.DEFAULT_MAX_SLIPPAGE)
     with (
-        patch.object(agent.Config, "from_env", return_value=config),
-        patch.object(agent, "_connect") as connect,
+        patch.object(trading.Config, "from_env", return_value=config),
+        patch.object(trading, "_connect") as connect,
         patch.object(
-            agent,
+            trading,
             "_token_decimals",
-            side_effect=lambda _, t: 18 if t == agent.ETH else 6,
+            side_effect=lambda _, t: 18 if t == trading.ETH else 6,
         ),
     ):
         client = connect.return_value
         client.w3.eth.chain_id = 11155111
         client.get_price_input.return_value = 3_125_000
-        options = "--json --version 4"
+        trade = "ETH USDC 1000000000000000 --fee 3000 --tick-spacing 60"
+        yield run_unipy(f"--version 4 quote {trade}")
         for command in ("quote", "swap"):
-            args = f"{command} ETH USDC 1000000000000000 --fee 3000 --tick-spacing 60"
-            with redirect_stdout(io.StringIO()) as out:
-                if agent.main([*options.split(), *args.split()]):
-                    raise RuntimeError(
-                        f"Failed to generate agent example for {command}"
-                    )
-            yield (
-                f"$ python3 skills/uniswap-trading/scripts/uniswap_agent.py {options} \\\n"
-                f"    {args}\n{out.getvalue().rstrip()}"
-            )
+            yield run_unipy(f"--json --version 4 {command} {trade}")
 
 
 def generate_examples(app):
     directory = Path(app.srcdir) / "_build"
     directory.mkdir(exist_ok=True)
-    for name, examples in (("unipy", unipy_examples), ("agent", agent_examples)):
+    preview, *json_examples = preview_examples()
+    for name, examples in (
+        ("unipy", unipy_examples()),
+        ("preview", [preview]),
+        ("agent", json_examples),
+    ):
         path = directory / f"{name}.txt"
-        text = "\n\n".join(examples()) + "\n"
+        text = "\n\n".join(examples) + "\n"
         if not path.exists() or path.read_text(encoding="utf-8") != text:
             path.write_text(text, encoding="utf-8")

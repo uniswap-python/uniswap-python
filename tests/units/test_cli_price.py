@@ -14,6 +14,11 @@ from uniswap.uniswap4 import Uniswap4
 DECIMALS = {tokens_mainnet["USDC"]: 6, tokens_mainnet["WBTC"]: 8}
 
 
+@pytest.fixture(autouse=True)
+def offline_provider(monkeypatch):
+    monkeypatch.setenv("PROVIDER", "offline")
+
+
 def _get_token(address):
     return NS(decimals=18 if address == ETH_ADDRESS else DECIMALS[address])
 
@@ -86,13 +91,13 @@ def test_price_v4_uses_fee_and_standard_tick_spacing(monkeypatch, fee, tick_spac
 
     assert result.exit_code == 0, result.exception
     assert float(result.stdout) == pytest.approx(3000.0)
-    assert calls == dict(
-        token0=ETH_ADDRESS,
-        token1=tokens_mainnet["USDC"],
-        qty=10**18,
-        fee=int(fee),
-        tick_spacing=tick_spacing,
-    )
+    assert calls == {
+        "token0": ETH_ADDRESS,
+        "token1": tokens_mainnet["USDC"],
+        "qty": 10**18,
+        "fee": int(fee),
+        "tick_spacing": tick_spacing,
+    }
 
 
 def test_price_fee_option_reaches_v3(monkeypatch):

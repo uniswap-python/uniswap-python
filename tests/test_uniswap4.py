@@ -266,11 +266,11 @@ def anvil() -> Generator[AnvilInstance, None, None]:
 @pytest.mark.skipif(
     current_network not in {"mainnet", "arbitrum"}, reason="CI ETH/USDC forks"
 )
-def test_agent_v4_quote_and_dry_run(anvil: AnvilInstance, web3: Web3):
-    """Run the skill as a subprocess against the same fork for both commands."""
+def test_unipy_v4_quote_and_dry_run(anvil: AnvilInstance, web3: Web3):
+    """Run unipy as a subprocess against the same fork for both commands."""
     root = Path(__file__).resolve().parents[1]
-    script = root / "skills/uniswap-trading/scripts/uniswap_agent.py"
-    # The skill has mainnet aliases. Other networks take explicit addresses.
+    script = Path(sys.executable).with_name("unipy")
+    # Exercise both token symbols and explicit addresses.
     token_out = "USDC" if current_network == "mainnet" else USDC_ADDRESS
     token_in = "ETH" if current_network == "mainnet" else ETH_ADDRESS
 
@@ -296,6 +296,7 @@ def test_agent_v4_quote_and_dry_run(anvil: AnvilInstance, web3: Web3):
             capture_output=True,
             text=True,
             timeout=90,
+            check=False,
         )
         assert result.returncode == 0, result.stderr
         return json.loads(result.stdout)

@@ -5,46 +5,43 @@ description: Quote prices and execute Uniswap v2/v3/v4 swaps via uniswap-python.
 
 # Uniswap Trading
 
-Trade on Uniswap through [uniswap-python](https://github.com/uniswap-python/uniswap-python)
-using a single CLI: `scripts/uniswap_agent.py`. All commands are safe to
-explore — state-changing operations are **dry-run unless `--broadcast`** is
-passed, and non-testnet chains are refused unless explicitly allowed.
+Use `unipy --json` for quotes, balances and swap previews. Transactions
+are **dry-run unless `--broadcast` is passed**. Only send a transaction
+with explicit user authorization.
 
 ## Setup
 
-Use a checkout containing `skills/uniswap-trading/`, then install the library
-from that checkout with `python3 -m pip install .`. The skill files live in the
-repository; installing the Python wheel alone does not install this directory.
-
-Then:
+Install the current [uniswap-python](https://github.com/uniswap-python/uniswap-python)
+checkout with `python3 -m pip install .` from its root. Verify that
+`unipy --help` lists `quote` and `swap` in the agent's environment.
 
 ```bash
 export PROVIDER=https://ethereum-sepolia-rpc.publicnode.com  # any JSON-RPC endpoint
-export UNISWAP_AGENT_ADDRESS=0xYourWallet                    # for balances/swaps
-export UNISWAP_AGENT_PRIVATE_KEY=0x...                       # ONLY for --broadcast
 ```
 
-Never echo `UNISWAP_AGENT_PRIVATE_KEY` or write it to disk. Read-only
-commands (status, quote) work with just `PROVIDER`.
+Only the operator should supply `UNISWAP_AGENT_PRIVATE_KEY` for a broadcast.
+Never echo it or write it to disk. Set `UNISWAP_AGENT_ADDRESS` for wallet
+balances and sends. Status, quotes and previews need only `PROVIDER`.
 
 ## Commands
 
 ```bash
-SKILL_DIR="$PWD/skills/uniswap-trading"  # run from the repository root
-
 # Connectivity + wallet overview on Sepolia
-python3 "$SKILL_DIR/scripts/uniswap_agent.py" --json --version 2 status
+unipy --json --version 2 status
 
 # Sepolia quote and dry-run: 0.001 native ETH to USDC, no approval needed
-python3 "$SKILL_DIR/scripts/uniswap_agent.py" --json --version 2 quote ETH USDC 1000000000000000
-python3 "$SKILL_DIR/scripts/uniswap_agent.py" --json --version 2 swap ETH USDC 1000000000000000
+unipy --json --version 2 quote ETH USDC 1000000000000000
+unipy --json --version 2 swap ETH USDC 1000000000000000
+
+# Check the configured wallet's balance
+unipy --json --version 2 balance USDC
 
 # Send only when the user authorizes this testnet transaction and funds the wallet
-python3 "$SKILL_DIR/scripts/uniswap_agent.py" --json --version 2 swap ETH USDC 1000000000000000 --broadcast
+unipy --json --version 2 swap ETH USDC 1000000000000000 --broadcast
 
 # Uniswap v4 on a supported production network (set PROVIDER accordingly)
 # Single-hop; pool identified by fee + tick spacing
-python3 "$SKILL_DIR/scripts/uniswap_agent.py" --json --version 4 \
+unipy --json --version 4 \
     quote WETH USDC 10000000000000000 --fee 3000 --tick-spacing 60
 ```
 
@@ -55,15 +52,14 @@ alias is unavailable.
 
 ## Safety rules (enforced by the CLI, exit code 2 on refusal)
 
-1. Read-only commands (status, quote, balance) work on any chain. Broadcasting
-   outside known testnets (Sepolia, Arbitrum/Base/Optimism Sepolia) is
+1. Broadcasting outside known testnets (Sepolia, Arbitrum/Base/Optimism Sepolia) is
    **double-armed**: it requires BOTH `UNISWAP_AGENT_ALLOW_MAINNET=1` in the
    environment AND `--allow-mainnet` on the specific call. Never set the
    environment arm yourself — that is the human operator's standing decision;
    the flag is your per-call confirmation.
 2. Nothing is signed or sent without `--broadcast`.
 3. Slippage above 5% is refused (`UNISWAP_AGENT_MAX_SLIPPAGE` to override).
-4. v3 on testnets is refused deterministically (exit 2) — the library's v3
+4. v3 `quote`, `swap` and `approve` on known testnets are refused (exit 2). The v3
    contracts are mainnet-hardcoded; use v2 with native ETH for Sepolia.
 
 ## Sepolia demo
@@ -87,10 +83,10 @@ an accepted chain ID alone does not establish support.
 ## Interpreting output
 
 With `--json`, results are a single JSON object on stdout. Errors go to
-stderr as `{"error": ..., "kind": "safety"|"runtime"}`; exit code 2 means a
-safety guard refused (do not retry with workarounds — report to the human),
-1 means a runtime error (bad pool, no liquidity, RPC down — often worth one
-retry or a different fee tier).
+stderr with `error` and `kind` fields. Exit code 2 means invalid usage
+(`usage`) or a safety refusal (`safety`). Report refusals to the human.
+Exit code 1 indicates a runtime error (`runtime`). Never retry a broadcast
+automatically.
 
 Amounts are integers in the token's base units (wei for ETH/WETH: 1 ETH =
 10^18). Where token decimals are readable on-chain, outputs also carry

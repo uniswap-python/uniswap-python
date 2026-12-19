@@ -1,25 +1,26 @@
 # uniswap-trading agent skill
 
 Use [`uniswap-trading`](SKILL.md) to get quotes, check balances, and preview
-swaps. Agents can load the skill or call the CLI directly. Sending a
+swaps. The skill uses [`unipy --json`](https://uniswap-python.com/cli.html). Sending a
 transaction requires `--broadcast`. Production chains also require both
 mainnet opt-ins.
 
 ## Install
 
-Use a repository checkout containing this directory and install the library
+Use a repository checkout containing this directory and install the current checkout
 from its root with `python3 -m pip install .` in a virtual environment. The
 Python wheel does not install the skill files.
 
 If your agent supports `SKILL.md`, copy or symlink the whole
-`uniswap-trading` directory into its skills directory. Keep `SKILL.md`
-and `scripts/` together.
+`uniswap-trading` directory into its skills directory. Make sure the agent
+can run `unipy --help` in the same environment.
 
-Any agent that can run commands and read JSON can invoke
-`scripts/uniswap_agent.py --json` directly from this directory.
+Any agent that can run commands and read JSON can invoke `unipy --json`
+from any directory. The old `scripts/uniswap_agent.py` entry point forwards
+to the installed CLI for compatibility and keeps its v3 default.
 On success, the CLI writes a JSON object to stdout and exits with code 0.
 On failure, it writes the error to stderr and exits with code 1 for a
-runtime error or 2 for a safety refusal.
+runtime error or 2 for invalid usage or a safety refusal.
 
 ## Sepolia demo
 
@@ -60,8 +61,8 @@ It uses the same 0.001 native ETH input, USDC output, 1% slippage, chain check,
 receipt check, and before/after balances as the v2 script. The single-hop v4
 PoolKey is native ETH / USDC, **fee 3000, tick spacing 60, zero hooks**.
 No WETH wrapping or ERC-20/Permit2 approval is needed for native input.
-The wrapper uses the library's Sepolia deployment dictionaries; the missing
-PositionDescriptor emits a warning but is not needed for quoting or swapping.
+The demo uses the library's Sepolia deployments. The missing
+PositionDescriptor is optional for quoting and swapping.
 There are no library contract or constructor changes in this demo.
 
 Read-only quoting and the default dry-run succeeded against public Sepolia
@@ -90,7 +91,7 @@ Sepolia on 2026-11-27. This demo uses only testnet assets.
 Use native `ETH` input: the library resolves WETH from the router and needs
 no approval transaction. The skill's `WETH` alias points to the separate v3
 WETH deployment; substituting that alias changes the route. The previous demo
-used v3 on Sepolia, which the wrapper deliberately refuses. v3's address/ABI
+used v3 on Sepolia, which `unipy` deliberately refuses for swaps. v3's address/ABI
 work remains separate from these v2 and v4 demonstrations.
 
 ### Fork replay and acceptance boundary
@@ -154,7 +155,7 @@ root, install Anvil and set `PROVIDER` to a mainnet RPC endpoint, then run
 
 ```bash
 NETWORK=mainnet UNISWAP_VERSION=4 python3 -m pytest -q \
-  tests/test_uniswap4.py::test_agent_v4_quote_and_dry_run
+  tests/test_uniswap4.py::test_unipy_v4_quote_and_dry_run
 ```
 
 Prior dogfood (2026-08-27): Gordon installed the skill and verified mainnet
