@@ -11,8 +11,15 @@ from dotenv import dotenv_values, find_dotenv
 from web3 import Web3
 
 from . import cli_trading as trading
-from .constants import ETH_ADDRESS, _netid_to_name, _tick_spacing
-from .fee import FeeTier
+from .constants import (
+    ETH_ADDRESS,
+    _netid_to_name,
+    _quoter_contract_addresses_v3,
+    _quoter_contract_addresses_v4,
+    _router_contract_addresses_v2,
+    _tick_spacing,
+)
+from .price_routes import best_price
 from .token import BaseToken, ERC20Token
 from .tokens import get_tokens
 from .uniswap import Uniswap
@@ -99,15 +106,17 @@ def _print_result(result: dict[str, Any]) -> None:
 @click.option(
     "--version",
     type=click.Choice(["1", "2", "3", "4"]),
-    default=lambda: os.getenv("UNISWAP_VERSION", "3"),
-    help="Protocol version (default: UNISWAP_VERSION or 3). Trading commands support v2 to v4.",
+    default=lambda: os.getenv("UNISWAP_VERSION"),
+    help="Pin a protocol version (or set UNISWAP_VERSION). By default price compares v2-v4 and other commands use v3.",
 )
 @click.pass_context
-def main(ctx: click.Context, verbose: bool, json_output: bool, version: str) -> None:
+def main(
+    ctx: click.Context, verbose: bool, json_output: bool, version: str | None
+) -> None:
     """Inspect tokens, quote prices and preview swaps. Set PROVIDER to an RPC URL."""
     level = logging.INFO if verbose else logging.WARNING
     logging.basicConfig(level=logging.ERROR if json_output else level)
-    ctx.obj = int(version)
+    ctx.obj = int(version or "3")
 
 
 for command in (
@@ -120,7 +129,7 @@ for command in (
     main.add_command(command)
 
 
-def _read_client(version: int) -> tuple[Uniswap | Uniswap4, str]:
+def _read_provider() -> str:
     # Only the original read-only commands accept PROVIDER from .env. Never
     # load wallet or broadcast settings into the process from a local file.
     provider = (
@@ -131,6 +140,11 @@ def _read_client(version: int) -> tuple[Uniswap | Uniswap4, str]:
     if not provider:
         raise trading.SafetyError("PROVIDER (JSON-RPC endpoint) is not set.")
     click.get_current_context().meta["provider"] = provider
+    return provider
+
+
+def _read_client(version: int) -> tuple[Uniswap | Uniswap4, str]:
+    provider = _read_provider()
     if version == 4:
         v4 = Uniswap4(ETH_ADDRESS, provider=provider)
         return v4, _netid_to_name[v4.w3.eth.chain_id]
@@ -148,6 +162,32 @@ def _token_data(token: BaseToken) -> dict[str, Any]:
     return data
 
 
+def _price_clients(
+    version: int | None, fee: int | None
+) -> tuple[dict[int, Uniswap | Uniswap4], str]:
+    if version is not None:
+        client, network = _read_client(version)
+        return {version: client}, network
+
+    w3 = Web3(Web3.HTTPProvider(_read_provider(), request_kwargs={"timeout": 30}))
+    chain = w3.eth.chain_id
+    if int(w3.net.version) != chain:
+        raise trading.SafetyError("RPC network ID differs from chain ID")
+    network = _netid_to_name[chain]
+    clients: dict[int, Uniswap | Uniswap4] = {}
+    if network in _router_contract_addresses_v2 and fee in (None, 3000):
+        clients[2] = Uniswap(None, None, version=2, web3=w3)
+    if network in _quoter_contract_addresses_v3:
+        clients[3] = Uniswap(None, None, version=3, web3=w3)
+    if network in _quoter_contract_addresses_v4:
+        clients[4] = Uniswap4(ETH_ADDRESS, web3=w3)
+    if not clients:
+        raise trading.SafetyError(
+            f"No supported price clients on {network} for that fee"
+        )
+    return clients, network
+
+
 def _standard_fee(text: str) -> int:
     fee = trading.parse_fee(text)
     if fee not in _tick_spacing:
@@ -158,6 +198,7 @@ def _standard_fee(text: str) -> int:
 @main.command()
 @click.argument("token_in")
 @click.argument("token_out")
+@click.argument("tokens", type=trading.parse_amount, required=False, metavar="[AMOUNT]")
 @click.option("--raw", is_flag=True, help="Show the output in base units only.")
 @click.option(
     "--quantity",
@@ -174,47 +215,61 @@ def _standard_fee(text: str) -> int:
     "--fee",
     type=_standard_fee,
     metavar="FEE",
-    default="0.3%",
-    show_default=True,
-    help="Pool fee (0.3%, 0.003 or 3000 millionths). Ignored by v1 and v2. V4 uses standard tick spacing and no hooks.",
+    help="Pin a direct pool fee (0.3%, 0.003 or 3000 millionths). Otherwise compare standard tiers.",
 )
 @click.pass_context
 def price(
     ctx: click.Context,
     token_in: str,
     token_out: str,
+    tokens: Fraction | None,
     raw: bool,
     quantity: int | None,
     amount: Fraction | None,
-    fee: int,
+    fee: int | None,
 ) -> dict[str, Any] | None:
-    """Quote TOKEN_IN in TOKEN_OUT. Use quote for an explicit v4 tick spacing."""
-    if quantity is not None and amount is not None:
-        raise click.UsageError("Choose either --amount or --quantity.")
-    uni, network = _read_client(ctx.obj)
+    """Quote AMOUNT of TOKEN_IN in TOKEN_OUT (default one token).
+
+    Compares direct and selected two-hop routes by output before gas.
+    Use --json to inspect the chosen path and fee tiers.
+    """
+    if sum(value is not None for value in (tokens, quantity, amount)) > 1:
+        raise click.UsageError("Choose only one of AMOUNT, --amount or --quantity.")
+    version = ctx.obj if ctx.find_root().params["version"] else None
+    clients, network = _price_clients(version, fee)
+    uni = next(iter(clients.values()))
+    block = uni.w3.eth.block_number
+    uni.w3.eth.default_block = block
     src = trading.resolve_token(token_in, network, use_token_db=True)
     dst = trading.resolve_token(token_out, network, use_token_db=True)
     if quantity is None:
         decimals = 18 if src == ETH_ADDRESS else uni.get_token(src).decimals
-        quantity = trading.to_base_units(amount or Fraction(1), decimals)
-    amount_out = trading.quote_input(
-        uni,
-        ctx.obj,
-        src,
-        dst,
-        quantity,
-        fee if ctx.obj >= 3 else FeeTier.TIER_3000,
-        _tick_spacing[fee],
+        quantity = trading.to_base_units(tokens or amount or Fraction(1), decimals)
+    route = best_price(clients, network, src, dst, quantity, fee)
+    amount_out = route.amount_out
+    logging.getLogger(__name__).info(
+        "Block %s, v%d, path %s, fees %s",
+        block,
+        route.version,
+        " -> ".join(route.path),
+        route.fees,
     )
 
     decimals = 18 if raw or dst == ETH_ADDRESS else uni.get_token(dst).decimals
     if ctx.find_root().params["json_output"]:
-        result = {
+        result: dict[str, Any] = {
+            "version": route.version,
+            "chain_id": uni.w3.eth.chain_id,
+            "block_number": block,
+            "route": route.path,
+            "fees": route.fees,
             "token_in": src,
             "token_out": dst,
             "qty_in": quantity,
             "amount_out": amount_out,
         }
+        if route.version == 4:
+            result["tick_spacings"] = [_tick_spacing[tier] for tier in route.fees]
         if not raw:
             trading.add_units(result, "amount_out", decimals)
         return result

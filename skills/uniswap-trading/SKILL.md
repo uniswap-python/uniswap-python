@@ -25,6 +25,13 @@ balances and sends. Status, quotes and previews need only `PROVIDER`.
 
 ## Commands
 
+For a read-only price comparison, use `unipy --json price ETH USDC 0.001`.
+Omit the amount for one input token. Unless pinned by `--version` or
+`UNISWAP_VERSION`, this checks direct and selected two-hop v2/v3/v4
+routes before gas costs. Report the winning version, path and fees.
+Never assume `swap` will execute that route. Preview the intended swap
+separately before requesting approval.
+
 Use input tokens for `quote` and `swap`. Both `1` and `1.0` mean one token.
 When reusing an integer from JSON, pass `--base-units` to avoid scaling it
 again. Never round a rejected amount. A fee of `0.3%` can also be written

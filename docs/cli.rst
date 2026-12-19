@@ -9,6 +9,40 @@ The expanded CLI requires a newer checkout than PyPI 0.9.2. From the
 repository root, install it in your active virtual environment with
 ``python3 -m pip install .``. Run ``unipy --help`` offline to see the commands.
 
+Find a price
+------------
+
+Set ``PROVIDER`` to an Ethereum mainnet RPC endpoint. Run ``unipy price ETH USDC``
+for the estimated USDC output of one ETH. Add an amount to quote a different
+trade size. The result includes pool fees and price impact. A one-token
+quote is only an approximation of the spot price.
+
+.. literalinclude:: _build/routes.txt
+   :language: console
+
+With no version or fee set, ``price`` compares exact-input quotes at the same
+block and prints the largest output before gas. The examples use fixed
+sample data. Use ``--json`` to see the winning version, block, token path,
+fees in millionths and, for v4, tick spacings.
+
+* The search checks direct v2 pools and standard 0.01%, 0.05%, 0.3% and
+  1% tiers on v3 and v4. V4 uses standard tick spacing and zero hooks.
+* It also tries a two-hop path through the wrapped native token on v2/v3
+  or native currency on v4. If that token is an endpoint, it tries USDC
+  on Ethereum, Arbitrum, Base, Optimism and Unichain unless USDC is already
+  in the pair. For each protocol it takes the highest-output first leg
+  and quotes the full path at each final fee tier.
+* ``--version`` or ``UNISWAP_VERSION`` limits the search to one protocol.
+  ``--fee`` selects direct pools at that tier. To query one pool, set
+  both, for example ``unipy --version 3 price ETH USDC --fee 0.05%``.
+* The search skips reverting pools and prefers fewer hops on ties.
+  It does not split trades, mix protocols or subtract gas costs. Each
+  route adds RPC calls, so a pinned lookup is faster.
+
+Only ``price`` searches routes. ``quote`` and ``swap`` still use the selected
+protocol and their own defaults (v3, 0.3% fee, tick spacing 60 on v4).
+They do not automatically execute the route shown by ``price``.
+
 Quotes and swap previews
 ------------------------
 
@@ -45,8 +79,8 @@ on Ethereum mainnet and Sepolia, or DAI on mainnet. For other tokens
 and networks, pass the contract address. Use native ETH for the Sepolia
 v2 demo. The WETH shortcut points to a different deployment.
 
-Prices and token metadata
--------------------------
+Pinned prices and token metadata
+--------------------------------
 
 Switch ``PROVIDER`` to an Ethereum mainnet RPC URL for these examples.
 Use ``price`` for a single number. By default it quotes one whole input
@@ -60,8 +94,8 @@ in base units (``--raw``). To change the input, use ``--amount 0.001`` for
 Configuration and safety
 ------------------------
 
-* Select a protocol with ``--version`` before the command. The default is
-  ``UNISWAP_VERSION`` or 3. Use v2 or v4 for Sepolia. Only ``price``,
+* Select a protocol with ``--version`` before the command. An explicit version
+  overrides ``UNISWAP_VERSION``. Other than ``price``, commands default to v3. Use v2 or v4 for Sepolia. Only ``price``,
   ``token`` and ``tokendb`` support v1.
 * ``UNISWAP_AGENT_RPC`` is a fallback for ``PROVIDER``. Only ``price``,
   ``token`` and ``tokendb`` also look for ``PROVIDER`` in a ``.env`` file.

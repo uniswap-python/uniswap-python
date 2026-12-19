@@ -23,6 +23,11 @@ class Mainnet:
         self.version = version
         self.symbols = {addr: symbol for symbol, addr in tokens_mainnet.items()}
 
+    w3 = SimpleNamespace(eth=SimpleNamespace(chain_id=1, block_number=12345678))
+
+    def get_weth_address(self):
+        return tokens_mainnet["WETH"]
+
     def get_token(self, address):
         symbol = self.symbols[Web3.to_checksum_address(address)]
         decimals = {"WBTC": 8, "USDC": 6, "USDT": 6}.get(symbol, 18)
@@ -30,20 +35,22 @@ class Mainnet:
 
     def get_price_input(self, token_in, token_out, qty, **kwargs):
         pair = self.symbols[token_in], self.symbols[token_out]
+        if pair in (("ETH", "USDC"), ("WETH", "USDC")):
+            # Give v3 at 0.05% the highest output for the routing example.
+            rate = 3125 if self.version == 3 and kwargs.get("fee") == 500 else 3124
+            return qty * rate * 10**6 // 10**18
         if qty != 10**18:
             raise ValueError("These sample quotes require exactly one input token")
         return {
             ("WETH", "DAI"): 3125 * 10**18,
             ("WETH", "USDT"): 3124 * 10**6,
-            ("ETH", "USDC"): 3125 * 10**6,
             ("DAI", "USDC"): 999900,
-        }[pair]
+        }.get(pair, 0)
 
 
-class MainnetV4(Mainnet):
+class MainnetV4(Mainnet, cli.Uniswap4):
     def __init__(self, *args, **kwargs):
         super().__init__(version=4)
-        self.w3 = SimpleNamespace(eth=SimpleNamespace(chain_id=1))
 
 
 def run_unipy(args):
@@ -58,8 +65,15 @@ def unipy_examples():
         patch.object(cli, "Uniswap", Mainnet),
         patch.object(cli, "Uniswap4", MainnetV4),
         patch.dict(os.environ, PROVIDER="offline"),
+        patch.object(cli, "Web3") as web3,
     ):
+        os.environ.pop("UNISWAP_VERSION", None)
+        web3.return_value.eth.chain_id = 1
+        web3.return_value.net.version = "1"
         for args in (
+            "price ETH USDC",
+            "price ETH USDC 0.001",
+            "--json price ETH USDC 0.001",
             "--version 3 price WETH DAI",
             "--version 3 price --raw WETH DAI",
             "--version 3 price WETH 0xdac17f958d2ee523a2206206994597c13d831ec7",
@@ -96,8 +110,10 @@ def generate_examples(app):
     directory = Path(app.srcdir) / "_build"
     directory.mkdir(exist_ok=True)
     preview, *json_examples = preview_examples()
+    prices = list(unipy_examples())
     for name, examples in (
-        ("unipy", unipy_examples()),
+        ("routes", prices[:3]),
+        ("unipy", prices[3:]),
         ("preview", [preview]),
         ("agent", json_examples),
     ):

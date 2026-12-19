@@ -275,13 +275,11 @@ def test_unipy_v4_quote_and_dry_run(anvil: AnvilInstance, web3: Web3):
     token_in = "ETH" if current_network == "mainnet" else ETH_ADDRESS
 
     def run(command: str, *, raw: bool = False):
-        amount = [str(ONE_ETH // 1000), "--base-units"] if raw else ["0.001"]
-        fee = str(ETH_USDC_FEE) if raw else f"{Decimal(ETH_USDC_FEE) / 10000}%"
-        result = subprocess.run(
-            [
-                sys.executable,
-                str(script),
-                "--json",
+        args = ["price", token_in, token_out, "0.001"]
+        if command != "price":
+            amount = [str(ONE_ETH // 1000), "--base-units"] if raw else ["0.001"]
+            fee = str(ETH_USDC_FEE) if raw else f"{Decimal(ETH_USDC_FEE) / 10000}%"
+            args = [
                 "--version",
                 "4",
                 command,
@@ -292,7 +290,9 @@ def test_unipy_v4_quote_and_dry_run(anvil: AnvilInstance, web3: Web3):
                 fee,
                 "--tick-spacing",
                 str(ETH_USDC_TICK_SPACING),
-            ],
+            ]
+        result = subprocess.run(
+            [sys.executable, str(script), "--json", *args],
             # Exercise this checkout without inheriting a wallet or public provider.
             env={"PROVIDER": anvil.provider, "PYTHONPATH": str(root)},
             capture_output=True,
@@ -308,7 +308,12 @@ def test_unipy_v4_quote_and_dry_run(anvil: AnvilInstance, web3: Web3):
     plan = run("swap")
     assert quote == run("quote", raw=True)
     assert plan == run("swap", raw=True)
-    assert web3.eth.block_number == block
+    best = run("price")
+    assert best["block_number"] == web3.eth.block_number == block
+    assert best["qty_in"] == quote["qty_in"]
+    assert best["amount_out"] >= quote["amount_out"]
+    assert best["version"] in (2, 3, 4)
+    assert len(best["route"]) == len(best["fees"]) + 1
     for result in (quote, plan):
         assert result["chain_id"] == web3.eth.chain_id
         assert result["version"] == 4

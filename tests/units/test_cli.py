@@ -20,6 +20,8 @@ def client(monkeypatch):
         monkeypatch.delenv(f"UNISWAP_AGENT_{option}", raising=False)
     client = Mock(netname="mainnet")
     client.w3.eth.chain_id = 1
+    client.w3.eth.block_number = 123
+    client.get_weth_address.return_value = tokens_mainnet["WETH"]
     client.get_price_input.return_value = 10**25 + 1
     client.get_token.return_value = ERC20Token(
         "USDC", uniswap._str_to_addr(tokens_mainnet["USDC"]), "USD Coin", 6

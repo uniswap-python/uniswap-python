@@ -36,6 +36,7 @@ def test_price_normalizes_by_output_token_decimals(
 ):
     uni = Mock()
     uni.netname = "mainnet"
+    uni.get_weth_address.return_value = tokens_mainnet["WETH"]
     uni.get_token.side_effect = _get_token
     uni.get_price_input.return_value = raw_price
     monkeypatch.setattr(cli, "Uniswap", lambda *a, **k: uni)
@@ -103,6 +104,7 @@ def test_price_v4_uses_fee_and_standard_tick_spacing(monkeypatch, fee, tick_spac
 def test_price_fee_option_reaches_v3(monkeypatch):
     uni = Mock()
     uni.netname = "mainnet"
+    uni.get_weth_address.return_value = tokens_mainnet["WETH"]
     uni.version = 3
     uni.get_token.side_effect = _get_token
     uni.get_price_input.return_value = 10**6
@@ -119,6 +121,7 @@ def test_price_fee_option_reaches_v3(monkeypatch):
 def test_price_explicit_quantity_is_an_int(monkeypatch):
     uni = Mock()
     uni.netname = "mainnet"
+    uni.get_weth_address.return_value = tokens_mainnet["WETH"]
     uni.version = 3
     uni.get_token.side_effect = _get_token
     uni.get_price_input.return_value = 6000 * 10**6
