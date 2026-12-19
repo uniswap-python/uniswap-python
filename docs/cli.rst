@@ -48,6 +48,8 @@ To reproduce the previous v3 default, use
 still compares fees and routes. With v2, the old token-to-token lookup
 usually went through WETH. The search also considers a direct pair.
 Use an explicit Python path to require a particular intermediate token.
+For v1 and v2, remove any fee other than 0.3%. These versions previously
+ignored the requested fee. An unsupported fee now raises an error.
 
 The ``--quantity`` option still takes integer base units. The new positional
 amount is in tokens. The ``tokendb --metadata`` text output now uses hexadecimal

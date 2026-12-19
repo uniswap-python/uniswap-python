@@ -103,6 +103,15 @@ def test_price_v4_uses_fee_and_standard_tick_spacing(monkeypatch, fee, tick_spac
     }
 
 
+@pytest.mark.parametrize("version", ["1", "2"])
+def test_price_rejects_impossible_fee_before_rpc(version):
+    result = CliRunner().invoke(
+        cli.main, ["--version", version, "price", "ETH", "USDC", "--fee", "0.05%"]
+    )
+    assert result.exit_code == 2
+    assert "only supports a 0.3% fee" in result.output
+
+
 def test_price_fee_option_reaches_v3(monkeypatch):
     uni = Mock()
     uni.netname = "mainnet"

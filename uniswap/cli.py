@@ -214,6 +214,8 @@ def price(
     if sum(value is not None for value in (tokens, quantity, amount)) > 1:
         raise click.UsageError("Choose only one of AMOUNT, --amount or --quantity.")
     version = ctx.obj if ctx.find_root().params["version"] else None
+    if version in (1, 2) and fee not in (None, 3000):
+        raise click.UsageError(f"Uniswap v{version} only supports a 0.3% fee.")
     clients, network = _price_clients(version, fee)
     uni = next(iter(clients.values()))
     block = uni.w3.eth.block_number
