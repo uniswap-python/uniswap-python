@@ -29,8 +29,9 @@ For a read-only price comparison, use `unipy --json price ETH USDC 0.001`.
 Omit the amount for one input token. Unless pinned by `--version` or
 `UNISWAP_VERSION`, this checks direct and selected two-hop v2/v3/v4
 routes before gas costs. Report the winning version, path and fees.
-Never assume `swap` will execute that route. Preview the intended swap
-separately before requesting approval.
+The same search powers `quote` and `swap`. Calls may observe different blocks.
+Preview with the intended wallet and ask for approval of the exact plan,
+including the router, path, amount, fees and minimum output.
 
 Use input tokens for `quote` and `swap`. Both `1` and `1.0` mean one token.
 When reusing an integer from JSON, pass `--base-units` to avoid scaling it
@@ -49,7 +50,7 @@ unipy --json --version 2 swap ETH USDC 0.001
 unipy --json --version 2 balance USDC
 
 # Send only when the user authorizes this testnet transaction and funds the wallet
-unipy --json --version 2 swap ETH USDC 0.001 --broadcast
+unipy --json --version 2 swap ETH USDC 0.001 --broadcast --confirm "$PREVIEW_ID"
 
 # Uniswap v4 on a supported production network (set PROVIDER accordingly)
 # Single-hop; pool identified by fee + tick spacing
@@ -57,10 +58,12 @@ unipy --json --version 4 \
     quote WETH USDC 0.01 --fee 0.3% --tick-spacing 60
 ```
 
-On Sepolia use native `ETH` for this v2 demo. The `WETH` alias names the v3
-deployment, which differs from the v2 router's WETH; do not substitute it.
-`USDC` resolves automatically. On other chains pass token addresses when an
-alias is unavailable.
+For Sepolia v2 use native `ETH` as shown. On other chains pass token
+addresses when an alias is unavailable. The CLI uses the Universal Router
+except for Sepolia v2, which uses its own router. For ERC-20 inputs check
+the correct allowances. Use `--version 4 approve` for the Universal Router
+and `--version 2 approve` for Sepolia v2. Each approval requires separate
+authorization.
 
 ## Safety rules (enforced by the CLI, exit code 2 on refusal)
 
@@ -69,10 +72,14 @@ alias is unavailable.
    environment AND `--allow-mainnet` on the specific call. Never set the
    environment arm yourself — that is the human operator's standing decision;
    the flag is your per-call confirmation.
-2. Nothing is signed or sent without `--broadcast`.
+2. Sending requires `--broadcast`. Swaps also require `--confirm` with the
+   reviewed `preview_id` (shown above as `$PREVIEW_ID`). Use the same wallet
+   and command. The CLI checks the plan at its original block and rejects
+   blocks older than five minutes. If the check fails, get a fresh preview
+   and new approval. The ID is reusable, so never retry automatically.
 3. Slippage above 5% is refused (`UNISWAP_AGENT_MAX_SLIPPAGE` to override).
-4. v3 `quote`, `swap` and `approve` on known testnets are refused (exit 2). The v3
-   contracts are mainnet-hardcoded; use v2 with native ETH for Sepolia.
+4. v3 `quote`, `swap` and `approve` on known testnets are refused (exit 2). Automatic
+   routing on Sepolia checks v2 and v4.
 
 ## Sepolia demo
 
@@ -110,9 +117,8 @@ A broadcast result contains a submitted hash, not proof of success. Check the
 receipt on the same chain before reporting completion or retrying. A receipt
 timeout means pending/unknown; do not send a second swap automatically.
 
-For v2/v3, `estimated_min_out` is advisory: the library requotes when it
-builds the swap. For v4, `min_out` is passed to the transaction with no second
-slippage reduction.
+For every supported swap, `min_out` is the minimum encoded in the transaction.
+The CLI refuses zero minimum output or changes to the reviewed route.
 
 An approval response with `status: submitted` is not confirmed success. v4
 returns the final Permit2 transaction hash; inspect its receipt and both the

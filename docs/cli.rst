@@ -5,9 +5,9 @@ Use ``unipy`` to check a price, inspect a token, look up a balance or
 preview a swap. Add ``--json`` before any command to use the same result
 in a script or an :doc:`agent skill <agent-skill>`.
 
-The expanded CLI requires a newer checkout than PyPI 0.9.2. From the
-repository root, install it in your active virtual environment with
-``python3 -m pip install .``. Run ``unipy --help`` offline to see the commands.
+These examples use the CLI introduced in 0.10.0. To try it from a source
+checkout, run ``python3 -m pip install .`` in a virtual environment.
+Run ``unipy --help`` offline to see the commands.
 
 Find a price
 ------------
@@ -20,8 +20,10 @@ quote is only an approximation of the spot price.
 .. literalinclude:: _build/routes.txt
    :language: console
 
-With no version or fee set, ``price`` compares exact-input quotes at the same
-block and prints the largest output before gas. The examples use fixed
+The three commands share one search. With no version or fee set, each
+compares exact-input quotes at one block and picks the largest output before
+gas. Use ``price`` for a number, ``quote`` to inspect the route and ``swap``
+to preview the transaction. Separate calls can observe different blocks. The examples use fixed
 sample data. Use ``--json`` to see the winning version, block, token path,
 fees in millionths and, for v4, tick spacings.
 
@@ -55,11 +57,8 @@ The ``--quantity`` option still takes integer base units. The new positional
 amount is in tokens. The ``tokendb --metadata`` text output now uses hexadecimal
 addresses. For scripts, use ``unipy --json tokendb --metadata``.
 
-Only ``price`` searches routes. ``quote`` and ``swap`` still use the selected
-protocol and their own defaults (v3, 0.3% fee, tick spacing 60 on v4).
-They do not automatically execute the route shown by ``price``.
-The :ref:`Universal Router example <universal-router-routes>` shows how
-to inspect a route in Python and prepare its swap parameters.
+For the Python equivalent, see the
+:ref:`Universal Router example <universal-router-routes>`.
 
 Quotes and swap previews
 ------------------------
@@ -95,7 +94,31 @@ preview also shows the minimum output after 1% slippage.
 For ``quote``, ``balance``, ``swap`` and ``approve``, use ETH, WETH or USDC
 on Ethereum mainnet and Sepolia, or DAI on mainnet. For other tokens
 and networks, pass the contract address. Use native ETH for the Sepolia
-v2 demo. The WETH shortcut points to a different deployment.
+v2 demo. Use ``--base-units`` with a positional amount on any of the three
+commands to supply an exact integer quantity.
+
+Reviewing a swap
+~~~~~~~~~~~~~~~~
+
+Set ``UNISWAP_AGENT_ADDRESS`` before previewing a swap you intend to send.
+Check the wallet, chain, router, input, path, fees and ``min_out``. A preview
+without a wallet is useful for exploration. Generate a fresh one with the
+wallet set before sending.
+
+After review, repeat the same swap command with ``--broadcast --confirm PREVIEW_ID``,
+using the ``preview_id`` from that preview. The CLI repeats the search at
+the original block and checks that the plan matches. It rejects a block more
+than five minutes old, a changed plan or a different signing wallet. If your
+RPC cannot read recent historical state, try a fresh preview on another RPC.
+The ID identifies a plan and can be reused during that window. Never resubmit
+a transaction without checking the original receipt.
+
+Swaps use the Universal Router for v2, v3 and v4. Sepolia v2 uses its own
+v2 router. Native input needs no approval. For ERC-20 input, check allowances
+for the router shown in the preview. Use ``--version 4 approve`` for Permit2
+and the Universal Router even when the winning pools are v2 or v3.
+For Sepolia v2 use ``--version 2 approve``. Approvals are separate transactions.
+
 
 Pinned prices and token metadata
 --------------------------------
@@ -113,7 +136,8 @@ Configuration and safety
 ------------------------
 
 * Select a protocol with ``--version`` before the command. An explicit version
-  overrides ``UNISWAP_VERSION``. Other than ``price``, commands default to v3. Use v2 or v4 for Sepolia. Only ``price``,
+  overrides ``UNISWAP_VERSION``. On Sepolia, automatic routing considers
+  v2 and v4. Commands outside the route search default to v3. Only ``price``,
   ``token`` and ``tokendb`` support v1.
 * ``UNISWAP_AGENT_RPC`` is a fallback for ``PROVIDER``. Only ``price``,
   ``token`` and ``tokendb`` also look for ``PROVIDER`` in a ``.env`` file.
@@ -124,8 +148,8 @@ Configuration and safety
   Outside the recognized testnets, sending also requires both
   ``UNISWAP_AGENT_ALLOW_MAINNET=1`` and ``--allow-mainnet`` on that call.
 * The default slippage ceiling is 5% (``UNISWAP_AGENT_MAX_SLIPPAGE=0.05``).
-  On v4 the swap uses the previewed minimum for that invocation. On v2
-  and v3 the library requests another quote when executing the swap.
+  For every protocol, the CLI encodes the reviewed minimum in base units.
+  A swap with a minimum that rounds down to zero is refused.
 
 With ``--json``, read one object from stdout on success. On failure check
 stderr for ``error`` and ``kind``. Exit code 2 indicates incorrect usage or

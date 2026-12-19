@@ -103,9 +103,11 @@ def preview_examples():
             side_effect=lambda _, t: 18 if t == trading.ETH else 6,
         ),
     ):
-        client = connect.return_value
-        client.w3.eth.chain_id = 11155111
-        client.get_price_input.return_value = 3_125_000
+        client = connect.return_value = MainnetV4()
+        client.w3 = SimpleNamespace(
+            eth=SimpleNamespace(chain_id=11155111, block_number=12345678)
+        )
+        client.get_price_input = lambda *a, **kw: 3_125_000
         trade = "ETH USDC 0.001 --fee 0.3% --tick-spacing 60"
         yield run_unipy(f"--version 4 quote {trade}")
         for command in ("quote", "swap"):

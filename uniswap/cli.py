@@ -79,6 +79,10 @@ def _print_result(result: dict[str, Any]) -> None:
     for key, value in result.items():
         if key.startswith("decimals_") or key.endswith("_human"):
             continue
+        if key == "route":
+            value = " -> ".join(symbols.get(addr, addr) for addr in value)
+        elif key == "fees":
+            value = ", ".join(f"{fee / 10_000:g}%" for fee in value)
         human = result.get(f"{key}_human")
         if human is not None:
             token = {"qty_in": "token_in", "balance": "token"}.get(key, "token_out")
@@ -100,7 +104,7 @@ def _print_result(result: dict[str, Any]) -> None:
     "--version",
     type=click.Choice(["1", "2", "3", "4"]),
     default=lambda: os.getenv("UNISWAP_VERSION"),
-    help="Pin a protocol version (or set UNISWAP_VERSION). By default price compares v2-v4 and other commands use v3.",
+    help="Pin a protocol version (or set UNISWAP_VERSION). Price, quote and swap compare v2-v4 by default.",
 )
 @click.pass_context
 def main(
@@ -110,6 +114,7 @@ def main(
     level = logging.INFO if verbose else logging.WARNING
     logging.basicConfig(level=logging.ERROR if json_output else level)
     ctx.obj = int(version or "3")
+    ctx.meta["protocol"] = int(version) if version else None
 
 
 for command in (
@@ -176,7 +181,10 @@ def _standard_fee(text: str) -> int:
 @main.command()
 @click.argument("token_in")
 @click.argument("token_out")
-@click.argument("tokens", type=trading.parse_amount, required=False, metavar="[AMOUNT]")
+@click.argument("tokens", required=False, metavar="[AMOUNT]")
+@click.option(
+    "--base-units", is_flag=True, help="Read positional AMOUNT as integer base units."
+)
 @click.option("--raw", is_flag=True, help="Show the output in base units only.")
 @click.option(
     "--quantity",
@@ -200,7 +208,8 @@ def price(
     ctx: click.Context,
     token_in: str,
     token_out: str,
-    tokens: Fraction | None,
+    tokens: str | None,
+    base_units: bool,
     raw: bool,
     quantity: int | None,
     amount: Fraction | None,
@@ -213,7 +222,15 @@ def price(
     """
     if sum(value is not None for value in (tokens, quantity, amount)) > 1:
         raise click.UsageError("Choose only one of AMOUNT, --amount or --quantity.")
-    version = ctx.obj if ctx.find_root().params["version"] else None
+    if base_units and tokens is None:
+        raise click.UsageError("--base-units requires a positional AMOUNT.")
+    if tokens is not None:
+        parsed = trading.parse_quantity(tokens, base_units)
+        if isinstance(parsed, int):
+            quantity = parsed
+        else:
+            amount = parsed
+    version = ctx.meta["protocol"]
     if version in (1, 2) and fee not in (None, 3000):
         raise click.UsageError(f"Uniswap v{version} only supports a 0.3% fee.")
     clients, network = _price_clients(version, fee)
@@ -224,7 +241,7 @@ def price(
     dst = trading.resolve_token(token_out, network, use_token_db=True)
     if quantity is None:
         decimals = 18 if src == ETH_ADDRESS else uni.get_token(src).decimals
-        quantity = trading.to_base_units(tokens or amount or Fraction(1), decimals)
+        quantity = trading.to_base_units(amount or Fraction(1), decimals)
     route = best_price(clients, network, src, dst, quantity, fee)
     amount_out = route.amount_out
     logging.getLogger(__name__).info(
@@ -237,19 +254,8 @@ def price(
 
     decimals = 18 if raw or dst == ETH_ADDRESS else uni.get_token(dst).decimals
     if ctx.find_root().params["json_output"]:
-        result: dict[str, Any] = {
-            "version": route.version,
-            "chain_id": route.chain_id,
-            "block_number": block,
-            "route": route.path,
-            "fees": route.fees,
-            "token_in": src,
-            "token_out": dst,
-            "qty_in": quantity,
-            "amount_out": amount_out,
-        }
-        if route.version == 4:
-            result["tick_spacings"] = [_tick_spacing[tier] for tier in route.fees]
+        result = trading.route_fields(route)
+        result["amount_out"] = route.amount_out
         if not raw:
             trading.add_units(result, "amount_out", decimals)
         return result

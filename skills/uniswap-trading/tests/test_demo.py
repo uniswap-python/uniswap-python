@@ -89,7 +89,7 @@ def test_demo_v4_broadcast_receipt_handling(tmp_path, receipt):
         "import json, os, sys\n"
         "with open(os.environ['CALL_LOG'], 'a') as log:\n"
         "    log.write(json.dumps(sys.argv[1:]) + '\\n')\n"
-        "print(json.dumps({'chain_id': 11155111, 'amount_out': 1, 'tx_hash': '0xabc', 'balance': 5}))\n"
+        "print(json.dumps({'chain_id': 11155111, 'amount_out': 1, 'preview_id': 'reviewed', 'tx_hash': '0xabc', 'balance': 5}))\n"
     )
     shim.chmod(0o755)
     log = tmp_path / "calls.jsonl"
@@ -112,6 +112,10 @@ def test_demo_v4_broadcast_receipt_handling(tmp_path, receipt):
     )
     calls = [json.loads(line) for line in log.read_text().splitlines()]
     assert sum("--broadcast" in call for call in calls) == 1
+    assert next(call for call in calls if "--broadcast" in call)[-2:] == [
+        "--confirm",
+        "reviewed",
+    ]
     commands = [call[3] for call in calls]
     if receipt == "ok":
         assert result.returncode == 0, result.stderr

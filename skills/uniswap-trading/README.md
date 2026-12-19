@@ -2,8 +2,15 @@
 
 Use [`uniswap-trading`](SKILL.md) to get quotes, check balances, and preview
 swaps. The skill uses [`unipy --json`](https://uniswap-python.com/cli.html). Sending a
-transaction requires `--broadcast`. Production chains also require both
-mainnet opt-ins.
+transaction requires `--broadcast`. For swaps also supply `--confirm` with
+the reviewed preview ID. Production chains require both mainnet opt-ins.
+
+`unipy price ETH USDC` quotes one input token. Add an amount to compare
+routes for that trade size. `quote` and `swap` use the same search across
+direct and selected two-hop routes, ranked by output before gas costs.
+Set the wallet address before generating the preview you intend to use.
+The CLI checks the original route and minimum at the preview block, which
+must be at most five minutes old. See [the workflow](SKILL.md).
 
 ## Install
 
@@ -75,28 +82,14 @@ see the replay below. **No public v4 transaction is claimed.** To publish one,
 run the broadcast command with your dedicated funded Sepolia wallet, then
 record the public hash, source revision, and approximate setup/review effort.
 
-### Why v2 works without the v3 library changes
+### Sepolia v2 deployment
 
-The existing library configures this Sepolia v2 deployment:
-
-| Contract | Address |
-|---|---|
-| Router | `0xC532a74256D3Db42D0Bf7a0400fEFDbad7694008` |
-| Factory | `0x7E0987E5b3a30e3f2828572Bb659A548460a3003` |
-| Router's WETH | `0x7b79995e5f793A07Bc00c21412e50Ecae098E7f9` |
-| USDC | `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238` |
-| WETH/USDC pair | `0x6c1bBfD6330CA6c3f27C29b3a3330dB2B6B0980a` |
-
-These are the **library-configured contracts**, not the separate v2 deployment
-currently listed in the [Uniswap deployment documentation](https://developers.uniswap.org/docs/protocols/v2/deployments).
-Their router/factory/WETH linkage and positive quote were checked directly on
-Sepolia on 2026-11-27. This demo uses only testnet assets.
-
-Use native `ETH` input: the library resolves WETH from the router and needs
-no approval transaction. The skill's `WETH` alias points to the separate v3
-WETH deployment; substituting that alias changes the route. The previous demo
-used v3 on Sepolia, which `unipy` deliberately refuses for swaps. v3's address/ABI
-work remains separate from these v2 and v4 demonstrations.
+The demo uses the [configured v2 router and factory](../../uniswap/constants.py)
+and reads WETH from the router. Use native ETH input to avoid an approval.
+The Sepolia v2 pair quoted by this deployment reverted in a Universal Router
+simulation. The CLI sends Sepolia v2 swaps through the same v2 router used
+for the quote and encodes the reviewed path and minimum directly.
+The v4 demo uses the Universal Router.
 
 ### Fork replay and acceptance boundary
 

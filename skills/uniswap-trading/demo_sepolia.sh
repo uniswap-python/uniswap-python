@@ -22,7 +22,8 @@ PYTHON
 # Native ETH uses the router's WETH address, with no ERC-20 approval needed.
 echo "== Sepolia v2: quote and dry-run 0.001 ETH -> USDC =="
 "${CLI[@]}" quote ETH USDC "$QTY"
-"${CLI[@]}" swap ETH USDC "$QTY"
+preview=$("${CLI[@]}" swap ETH USDC "$QTY")
+printf '%s\n' "$preview"
 
 if [ "${DEMO_BROADCAST:-0}" != "1" ]; then
     echo "Dry-run complete. Set DEMO_BROADCAST=1 with a funded Sepolia wallet to send."
@@ -33,7 +34,8 @@ fi
 : "${UNISWAP_AGENT_PRIVATE_KEY:?Set its private key securely in the environment}"
 echo "== USDC balance before =="
 "${CLI[@]}" balance USDC
-swap=$("${CLI[@]}" swap ETH USDC "$QTY" --broadcast)
+preview_id=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["preview_id"])' <<< "$preview")
+swap=$("${CLI[@]}" swap ETH USDC "$QTY" --broadcast --confirm "$preview_id")
 printf '%s\n' "$swap"
 
 # A submitted hash alone is not a successful transaction. Never resend on timeout:

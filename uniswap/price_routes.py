@@ -45,12 +45,12 @@ class SwapParameters(TypedDict):
 
 
 def _pool_keys(
-    path: tuple[ChecksumAddress, ...], fees: tuple[int, ...]
+    path: tuple[ChecksumAddress, ...], fees: tuple[int, ...], spacing: int | None = None
 ) -> list[PoolKey]:
     pools = []
     for a, b, fee in zip(path[:-1], path[1:], fees, strict=True):
         c0, c1 = sorted([a, b], key=str.lower)
-        pools.append(PoolKey(c0, c1, fee, _tick_spacing[fee], ZERO_HOOK))
+        pools.append(PoolKey(c0, c1, fee, spacing or _tick_spacing[fee], ZERO_HOOK))
     return pools
 
 
@@ -63,6 +63,8 @@ class RouteQuote(PriceRoute):
     input_token: ChecksumAddress
     output_token: ChecksumAddress
     amount_in: int
+    # Explicit nonstandard spacing is supported only for a pinned, single v4 pool.
+    tick_spacing: int | None = None
 
     def swap_kwargs(self, client: Uniswap4) -> SwapParameters:
         """Prepare make_swap_input arguments without signing, sending or requoting.
@@ -72,6 +74,8 @@ class RouteQuote(PriceRoute):
         """
         if self.chain_id != client.net_id or self.chain_id != client.w3.eth.chain_id:
             raise ValueError("Quote and Universal Router must be on the same chain")
+        if self.version == 2 and self.chain_id == 11155111:
+            raise ValueError("Use the Sepolia v2 router for this deployment")
         params = SwapParameters(
             input_token=self.input_token,
             output_token=self.output_token,
@@ -79,7 +83,7 @@ class RouteQuote(PriceRoute):
             qtycap=self.amount_out,
         )
         if self.version == 4:
-            pools = _pool_keys(self.path, self.fees)
+            pools = _pool_keys(self.path, self.fees, self.tick_spacing)
             if len(pools) == 1:
                 params["swap_pool_key"] = pools[0]
             else:
@@ -121,7 +125,11 @@ def quote_clients(
         and fee in (None, 3000)
     ):
         clients[2] = Uniswap(None, None, version=2, web3=w3)
-    if version in (None, 3) and network in _quoter_contract_addresses_v3:
+    if (
+        version in (None, 3)
+        and network in _quoter_contract_addresses_v3
+        and (version == 3 or network != "sepolia")
+    ):
         clients[3] = Uniswap(None, None, version=3, web3=w3)
     if version in (None, 4) and network in _quoter_contract_addresses_v4:
         clients[4] = Uniswap4(ETH_ADDRESS, web3=w3)
@@ -170,6 +178,7 @@ def _quote(
     path: tuple[ChecksumAddress, ...],
     fees: tuple[int, ...],
     qty: int,
+    tick_spacing: int | None = None,
 ) -> PriceRoute | None:
     try:
         if isinstance(client, Uniswap4):
@@ -179,7 +188,7 @@ def _quote(
                     path[1],
                     qty=qty,
                     fee=fees[0],
-                    tick_spacing=_tick_spacing[fees[0]],
+                    tick_spacing=tick_spacing or _tick_spacing[fees[0]],
                 )
             else:
                 pools = _pool_keys(path, fees)
@@ -211,6 +220,7 @@ def _routes(
     dst: ChecksumAddress,
     qty: int,
     fee: int | None,
+    tick_spacing: int | None,
 ) -> Iterator[PriceRoute]:
     if version == 1:
         result = _quote(client, version, (src, dst), (3000,), qty)
@@ -230,9 +240,13 @@ def _routes(
     if src == dst:
         return
 
-    tiers = (3000,) if version == 2 else ((fee,) if fee else tuple(_tick_spacing))
+    tiers = (
+        (3000,)
+        if version == 2
+        else ((fee,) if fee is not None else tuple(_tick_spacing))
+    )
     for tier in tiers:
-        direct = _quote(client, version, (src, dst), (tier,), qty)
+        direct = _quote(client, version, (src, dst), (tier,), qty, tick_spacing)
         if direct:
             yield direct
 
@@ -274,12 +288,17 @@ def best_price(
     dst: ChecksumAddress,
     qty: int,
     fee: int | None,
+    tick_spacing: int | None = None,
 ) -> RouteQuote:
     """Compare gross output, preferring fewer hops for equal amounts."""
+    if src == dst:
+        raise ValueError("Input and output currencies must differ")
+    if tick_spacing is not None and (set(clients) != {4} or fee is None):
+        raise ValueError("Tick spacing requires a single v4 fee")
     candidates = (
         route
         for version, client in clients.items()
-        for route in _routes(client, version, network, src, dst, qty, fee)
+        for route in _routes(client, version, network, src, dst, qty, fee, tick_spacing)
     )
     best = max(
         candidates, key=lambda route: (route.amount_out, -len(route.path)), default=None
@@ -302,4 +321,5 @@ def best_price(
         input_token=src,
         output_token=dst,
         amount_in=qty,
+        tick_spacing=tick_spacing,
     )

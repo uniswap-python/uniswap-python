@@ -43,6 +43,20 @@ The unofficial Python client for [Uniswap](https://uniswap.io/).
 
 See our [Getting started guide](https://uniswap-python.com/getting-started.html) in the documentation.
 
+### Command line
+
+Set `PROVIDER` to an Ethereum JSON-RPC endpoint. These examples compare direct
+and selected two-hop v2, v3 and v4 routes by output before gas.
+
+```bash
+unipy price ETH USDC               # Estimate the output for 1 ETH
+unipy quote ETH USDC 0.01          # Inspect the route and fees
+unipy --json swap ETH USDC 0.01    # Preview the swap and minimum output
+```
+
+See the [CLI guide](https://uniswap-python.com/cli.html) for pool selection,
+base units and swap confirmation.
+
 ## AI agent skill
 
 The [`uniswap-trading` skill](https://github.com/uniswap-python/uniswap-python/blob/master/skills/uniswap-trading/SKILL.md) uses the same `unipy` commands as the terminal, with `--json` for structured results.

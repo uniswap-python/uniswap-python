@@ -8,7 +8,7 @@ if __name__ == "__main__":
     main(
         default_map={
             "version": "3",
-            "quote": {"base_units": True},
-            "swap": {"base_units": True},
+            "quote": {"base_units": True, "fee": "0.3%"},
+            "swap": {"base_units": True, "fee": "0.3%"},
         }
     )

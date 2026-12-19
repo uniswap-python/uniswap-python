@@ -23,7 +23,8 @@ PYTHON
 # PoolKey: ETH/USDC, fee 0.3%, tick spacing 60, zero hooks.
 echo "== Sepolia v4: quote and dry-run 0.001 ETH -> USDC =="
 "${CLI[@]}" quote ETH USDC "$QTY" "${POOL[@]}"
-"${CLI[@]}" swap ETH USDC "$QTY" "${POOL[@]}"
+preview=$("${CLI[@]}" swap ETH USDC "$QTY" "${POOL[@]}")
+printf '%s\n' "$preview"
 
 if [ "${DEMO_BROADCAST:-0}" != "1" ]; then
     echo "Dry-run complete. Set DEMO_BROADCAST=1 with a funded Sepolia wallet to send."
@@ -34,7 +35,8 @@ fi
 : "${UNISWAP_AGENT_PRIVATE_KEY:?Set its private key securely in the environment}"
 echo "== USDC balance before =="
 "${CLI[@]}" balance USDC
-swap=$("${CLI[@]}" swap ETH USDC "$QTY" "${POOL[@]}" --broadcast)
+preview_id=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["preview_id"])' <<< "$preview")
+swap=$("${CLI[@]}" swap ETH USDC "$QTY" "${POOL[@]}" --broadcast --confirm "$preview_id")
 printf '%s\n' "$swap"
 
 # Never resend on timeout: inspect this hash on the same endpoint first.

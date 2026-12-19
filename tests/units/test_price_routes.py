@@ -86,6 +86,7 @@ def test_amount_can_change_winner(clients):
     assert small["version"] == 2
     assert small["qty_in"] == 10**15
     assert small == price("price", "ETH", "USDC", "--amount", "0.001")
+    assert small == price("price", "ETH", "USDC", str(10**15), "--base-units")
     assert small == price("price", "ETH", "USDC", "--quantity", str(10**15))
     assert (
         price("price", "ETH", "USDC", "1", "--amount", "2", expected=2)["kind"]
@@ -237,3 +238,152 @@ def test_route_rejects_invalid_input_without_rpc(overrides):
     with pytest.raises(ValueError):
         find_route(w3, ETH_ADDRESS, DAI, **params)
     assert not w3.mock_calls
+
+
+@pytest.fixture
+def trading_clients(clients, monkeypatch):
+    from uniswap import cli_trading as trading
+
+    cfg = trading.Config("offline", "0x" + "11" * 20, "test-only", True, 0.05)
+    monkeypatch.setattr(trading.Config, "from_env", lambda: cfg)
+    monkeypatch.setattr(trading, "quote_clients", cli.quote_clients)
+    monkeypatch.setattr(
+        trading, "_token_decimals", lambda _, token: 6 if token == USDC else 18
+    )
+    monkeypatch.setattr(
+        trading, "_connect", lambda cfg, version, *args: clients[version]
+    )
+    router = clients[4]
+    router.net_id = 1
+    router.position_manager_get_weth9.return_value = WETH
+    router.make_swap_input.return_value = bytes(32)
+    router.w3.eth.get_block.return_value = {"timestamp": int(trading.time.time())}
+    router.w3.eth.account.from_key.return_value.address = cfg.address
+    return cfg, clients
+
+
+@pytest.mark.parametrize("version", [2, 3, 4])
+def test_reviewed_multihop_swap_uses_identical_route_and_minimum(
+    trading_clients, version
+):
+    cfg, clients = trading_clients
+    router = clients[4]
+    output = 10**25 + 3
+
+    def quote(src, dst, qty, route=None, **kw):
+        assert qty == 10**18
+        return output if route and (version == 4 or len(route) == 3) else 1000
+
+    clients[version].get_price_input.side_effect = quote
+    args = ["ETH", "DAI", "1"]
+    single = price("price", *args)
+    detail = price("quote", *args)
+    plan = price("swap", *args)
+    for key in ("version", "route", "fees", "block_number", "qty_in"):
+        assert single[key] == detail[key] == plan[key]
+    assert plan["version"] == version
+    assert plan["route"][1] == USDC
+    assert detail["amount_out"] == plan["quoted_out"] == output
+    assert plan["wallet"] == cfg.address
+    router.make_swap_input.assert_not_called()
+    router.w3.eth.block_number += 1
+    result = price(
+        "swap", *args, "--broadcast", "--allow-mainnet", "--confirm", plan["preview_id"]
+    )
+    assert result["block_number"] == router.w3.eth.default_block == plan["block_number"]
+    router.set_max_slippage.assert_called_once_with(0)
+    router.make_swap_input.assert_called_once()
+    params = router.make_swap_input.call_args.kwargs
+    assert params["qtycap"] == plan["min_out"] == output * 99 // 100
+    if version == 4:
+        assert [p.fee for p in params["route"]] == plan["fees"]
+    else:
+        assert params["route_legacy"] == [ETH_ADDRESS, USDC, DAI]
+        assert params.get("fees_legacy") == (plan["fees"] if version == 3 else None)
+
+
+@pytest.mark.parametrize(
+    "change",
+    ["amount", "fee", "wallet", "signer", "expired", "price", "missing", "slippage"],
+)
+def test_swap_refuses_changed_or_expired_preview(trading_clients, change):
+    cfg, clients = trading_clients
+    router = clients[4]
+    router.get_price_input.return_value = 10000
+    args = ["swap", "ETH", "USDC", "1"]
+    plan = price(*args)
+    extra = ["--confirm", plan["preview_id"]]
+    if change == "amount":
+        args[-1] = "2"
+    elif change == "fee":
+        args += ["--fee", "0.05%" if plan["fees"] != [500] else "0.3%"]
+    elif change == "wallet":
+        cfg.address = USDC
+    elif change == "signer":
+        router.w3.eth.account.from_key.return_value.address = USDC
+    elif change == "expired":
+        router.w3.eth.get_block.return_value = {"timestamp": 1}
+    elif change == "price":
+        router.get_price_input.return_value += 1
+    elif change == "missing":
+        extra = []
+    elif change == "slippage":
+        args += ["--slippage", "0.02"]
+    err = price(*args, "--broadcast", "--allow-mainnet", *extra, expected=2)
+    assert err["kind"] == "safety"
+    router.make_swap_input.assert_not_called()
+
+
+def test_custom_v4_pool_is_preserved_in_swap(trading_clients):
+    _, clients = trading_clients
+    router = clients[4]
+    router.get_price_input.return_value = 1000
+    args = [
+        "--version",
+        "4",
+        "swap",
+        "ETH",
+        "USDC",
+        "1",
+        "--fee",
+        "0.1234%",
+        "--tick-spacing",
+        "37",
+    ]
+    plan = price(*args)
+    assert plan["fees"] == [1234] and plan["tick_spacings"] == [37]
+    assert router.get_price_input.call_args.kwargs["tick_spacing"] == 37
+    price(*args, "--broadcast", "--allow-mainnet", "--confirm", plan["preview_id"])
+    pool = router.make_swap_input.call_args.kwargs["swap_pool_key"]
+    assert (pool.fee, pool.tick_spacing) == (1234, 37)
+
+
+def test_refuse_zero_minimum(trading_clients):
+    _, clients = trading_clients
+    clients[2].get_price_input.return_value = 1
+    assert price("swap", "ETH", "USDC", "1", expected=2)["kind"] == "safety"
+
+
+def test_sepolia_v2_commits_to_the_quoted_pair(trading_clients):
+    from uniswap.constants import _router_contract_addresses_v2
+    from uniswap.tokens import tokens_sepolia
+
+    cfg, clients = trading_clients
+    client = clients[2]
+    client.w3.eth.chain_id = client.netid = 11155111
+    client.get_price_input.return_value = 1200
+    client.get_weth_address.return_value = tokens_sepolia["WETH"]
+    client._build_and_send_tx = Mock(return_value=bytes(32))
+    client._get_tx_params = Mock(return_value={})
+    client._deadline = Mock(return_value=456)
+    client.router = Mock()
+    args = ["--version", "2", "swap", "ETH", "USDC", "0.001"]
+    preview = price(*args)
+    assert preview["router"] == _router_contract_addresses_v2["sepolia"]
+    result = price(*args, "--broadcast", "--confirm", preview["preview_id"])
+    client.router.functions.swapExactETHForTokens.assert_called_once_with(
+        1188, [tokens_sepolia["WETH"], tokens_sepolia["USDC"]], cfg.address, 456
+    )
+    client._get_tx_params.assert_called_once_with(10**15)
+    assert result["min_out"] == preview["min_out"] == 1188
+    clients[4].make_swap_input.assert_not_called()

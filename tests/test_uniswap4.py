@@ -274,9 +274,9 @@ def test_unipy_v4_quote_and_dry_run(anvil: AnvilInstance, web3: Web3):
     token_out = "USDC" if current_network == "mainnet" else USDC_ADDRESS
     token_in = "ETH" if current_network == "mainnet" else ETH_ADDRESS
 
-    def run(command: str, *, raw: bool = False):
-        args = ["price", token_in, token_out, "0.001"]
-        if command != "price":
+    def run(command: str, *, raw: bool = False, auto: bool = False):
+        args = [command, token_in, token_out, "0.001"]
+        if command != "price" and not auto:
             amount = [str(ONE_ETH // 1000), "--base-units"] if raw else ["0.001"]
             fee = str(ETH_USDC_FEE) if raw else f"{Decimal(ETH_USDC_FEE) / 10000}%"
             args = [
@@ -309,6 +309,20 @@ def test_unipy_v4_quote_and_dry_run(anvil: AnvilInstance, web3: Web3):
     assert quote == run("quote", raw=True)
     assert plan == run("swap", raw=True)
     best = run("price")
+    auto_quote = run("quote", auto=True)
+    auto_plan = run("swap", auto=True)
+    for field in (
+        "version",
+        "route",
+        "fees",
+        "block_number",
+        "qty_in",
+        "tick_spacings",
+    ):
+        assert auto_quote.get(field) == best.get(field) == auto_plan.get(field)
+    assert auto_quote["amount_out"] == best["amount_out"] == auto_plan["quoted_out"]
+    assert auto_plan["min_out"] == best["amount_out"] * 99 // 100
+    assert auto_plan["broadcast"] is False and auto_plan["preview_id"]
     assert best["block_number"] == web3.eth.block_number == block
     assert best["qty_in"] == quote["qty_in"]
     assert best["amount_out"] >= quote["amount_out"]

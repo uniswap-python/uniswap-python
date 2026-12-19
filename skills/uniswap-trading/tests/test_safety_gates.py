@@ -48,7 +48,7 @@ class TestBroadcastChainGate:
 
 class TestVersionGate:
     def test_v3_on_sepolia_refused_deterministically(self):
-        with pytest.raises(agent.SafetyError, match="mainnet-hardcoded"):
+        with pytest.raises(agent.SafetyError, match="v3 trades are disabled"):
             agent.check_version_supported(3, 11155111)
 
     def test_v3_on_mainnet_ok(self):
@@ -167,6 +167,8 @@ class TestCLI:
 
         client = Mock()
         client.w3.eth.chain_id = 1
+        client.w3.eth.block_number = 123
+        client.get_weth_address.return_value = "0x" + "11" * 20
         client.get_price_input.return_value = 10
         monkeypatch.setenv("PROVIDER", "offline")
         monkeypatch.setenv("UNISWAP_VERSION", "4")
@@ -247,7 +249,19 @@ class TestTransactionResults:
         client = object.__new__(Uniswap4)
         client.max_slippage = 0.01
         client.net_name = "sepolia"
-        client.w3 = SimpleNamespace(eth=SimpleNamespace(chain_id=11155111))
+        cfg = self.config()
+        cfg.address = "0x" + "11" * 20
+        client.net_id = 11155111
+        client.w3 = SimpleNamespace(
+            eth=SimpleNamespace(
+                chain_id=11155111,
+                block_number=123,
+                account=SimpleNamespace(
+                    from_key=lambda _: SimpleNamespace(address=cfg.address)
+                ),
+                get_block=lambda _: {"timestamp": int(agent.time.time())},
+            )
+        )
         client.get_price_input = lambda *a, **k: quote
         client._get_tx_params = lambda **k: {}
         client.router = SimpleNamespace(
@@ -263,21 +277,13 @@ class TestTransactionResults:
 
         client._build_and_send_tx = capture
         monkeypatch.setattr(agent, "_connect", lambda *a: client)
+        args = ["--version", "4", "swap", "ETH", "USDC", "0.001", "--fee", "0.3%"]
+        preview = run_json(monkeypatch, cfg, args)
+        assert not encoded
         result = run_json(
-            monkeypatch,
-            self.config(),
-            [
-                "--version",
-                "4",
-                "swap",
-                "ETH",
-                "USDC",
-                "0.001",
-                "--fee",
-                "0.3%",
-                "--broadcast",
-            ],
+            monkeypatch, cfg, [*args, "--broadcast", "--confirm", preview["preview_id"]]
         )
+        assert result["min_out"] == preview["min_out"]
         _, params = decode(["bytes", "bytes[]"], encoded[0])
         swap = decode(v4_actions_abis["SWAP_EXACT_IN_SINGLE"], params[0])[0]
         assert swap[0][2] == 3000
@@ -351,13 +357,16 @@ class TestTransactionResults:
             monkeypatch, self.config(), ["approve", "USDC", "--broadcast"], expected=2
         )
         assert error["kind"] == "safety"
-        assert "mainnet-hardcoded" in error["error"]
+        assert "v3 trades are disabled" in error["error"]
 
-    def test_v2_minimum_is_labelled_as_quote_estimate(self, monkeypatch):
+    def test_sepolia_v2_plan_uses_quoted_router_and_minimum(self, monkeypatch):
         from types import SimpleNamespace
 
         client = SimpleNamespace(
-            w3=SimpleNamespace(eth=SimpleNamespace(chain_id=11155111)),
+            w3=SimpleNamespace(
+                eth=SimpleNamespace(chain_id=11155111, block_number=123)
+            ),
+            get_weth_address=lambda: "0x" + "11" * 20,
             get_price_input=lambda *a, **k: 10000,
         )
         monkeypatch.setattr(agent, "_connect", lambda *a: client)
@@ -366,8 +375,9 @@ class TestTransactionResults:
             self.config(),
             ["--version", "2", "swap", "ETH", "USDC", "1000"],
         )
-        assert "min_out" not in result
-        assert result["estimated_min_out"] == 9900
+        assert result["router"] == agent._router_contract_addresses_v2["sepolia"]
+        assert result["min_out"] == 9900
+        assert result["fees"] == [3000]
 
 
 @pytest.mark.parametrize(

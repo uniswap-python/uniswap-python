@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
@@ -14,7 +17,13 @@ from eth_typing.evm import ChecksumAddress
 from web3 import Web3
 
 from .constants import ETH_ADDRESS as ETH
-from .constants import _netid_to_name
+from .constants import (
+    _netid_to_name,
+    _router_contract_addresses_v2,
+    _router_contract_addresses_v4,
+    _tick_spacing,
+)
+from .price_routes import RouteQuote, best_price, quote_clients
 from .tokens import get_tokens
 
 # Chains the CLI will BROADCAST on without explicit mainnet opt-in.
@@ -57,16 +66,10 @@ def check_broadcast_chain_allowed(
 
 
 def check_version_supported(version: int, chain_id: int) -> None:
-    """Refuse deterministically where uniswap-python cannot work.
-
-    The v3 client hardcodes mainnet quoter/router addresses, so v3 calls on
-    testnets fail with a confusing retryable-looking contract error. Refuse
-    up front (exit 2, non-retryable) instead.
-    """
+    """Keep the CLI's existing testnet restriction on v3 trades."""
     if version == 3 and chain_id in TESTNET_CHAIN_IDS:
         raise SafetyError(
-            f"uniswap-python v3 support uses mainnet-hardcoded contract "
-            f"addresses and does not work on {TESTNET_CHAIN_IDS[chain_id]}; "
+            f"v3 trades are disabled on {TESTNET_CHAIN_IDS[chain_id]}; "
             "use --version 2 on Sepolia with native ETH input, "
             "or quote on a production network."
         )
@@ -110,7 +113,7 @@ def parse_amount(text: str) -> Fraction:
     return value
 
 
-def _parse_quantity(text: str, base_units: bool) -> int | Fraction:
+def parse_quantity(text: str, base_units: bool) -> int | Fraction:
     if base_units:
         if not re.fullmatch(r"[0-9]+", text) or int(text) == 0:
             raise click.BadParameter(
@@ -201,9 +204,7 @@ def check_broadcast_allowed(broadcast: bool, private_key: str | None) -> None:
 
 def require_wallet_address(address: str | None) -> str:
     if not address:
-        raise SafetyError(
-            "balance requires UNISWAP_AGENT_ADDRESS to identify the wallet"
-        )
+        raise SafetyError("Set UNISWAP_AGENT_ADDRESS to identify the wallet")
     if not address.startswith("0x") or not Web3.is_address(address) or address == ETH:
         raise SafetyError("UNISWAP_AGENT_ADDRESS must be a non-zero EVM address")
     return Web3.to_checksum_address(address)
@@ -293,18 +294,14 @@ def _network(chain_id: int) -> str:
 def _trade_args(func: Callable[..., Any]) -> Callable[..., Any]:
     func = click.option(
         "--tick-spacing",
-        type=int,
-        default=60,
-        show_default=True,
-        help="Pool tick spacing (v4 only).",
+        type=click.IntRange(1, 32767),
+        help="Pin a custom v4 pool with --version 4 and --fee.",
     )(func)
     func = click.option(
         "--fee",
         type=parse_fee,
         metavar="FEE",
-        default="0.3%",
-        show_default=True,
-        help="Pool fee (v3/v4). Use 0.3%, 0.003 or 3000 millionths.",
+        help="Pin a direct pool fee, e.g. 0.3%, 0.003 or 3000 millionths.",
     )(func)
     func = click.option(
         "--base-units",
@@ -329,22 +326,100 @@ def _broadcast_options(func: Callable[..., Any]) -> Callable[..., Any]:
     )(func)
 
 
-def quote_input(
-    client: Any,
-    version: int,
+def route_fields(route: RouteQuote) -> dict[str, Any]:
+    """The same route metadata for price, quote and swap."""
+    result: dict[str, Any] = {
+        "chain_id": route.chain_id,
+        "block_number": route.block_number,
+        "version": route.version,
+        "route": route.path,
+        "fees": route.fees,
+        "token_in": route.input_token,
+        "token_out": route.output_token,
+        "qty_in": route.amount_in,
+    }
+    if route.version == 4:
+        result["tick_spacings"] = [
+            route.tick_spacing or _tick_spacing[f] for f in route.fees
+        ]
+    return result
+
+
+def _lookup(
+    cfg: Config,
     token_in: str,
     token_out: str,
-    qty: int,
-    fee: int,
-    tick_spacing: int,
-) -> int:
-    if version == 4:
-        return int(
-            client.get_price_input(
-                token_in, token_out, qty=qty, fee=fee, tick_spacing=tick_spacing
-            )
+    quantity: int | Fraction,
+    fee: int | None,
+    tick_spacing: int | None,
+    *,
+    broadcast: bool = False,
+    allow_mainnet: bool = False,
+    confirm: str | None = None,
+) -> tuple[RouteQuote, Web3, int | None]:
+    version = click.get_current_context().meta["protocol"]
+    if version == 2 and fee not in (None, 3000):
+        raise click.UsageError("Uniswap v2 only supports a 0.3% fee.")
+    if tick_spacing is not None and (version != 4 or fee is None):
+        raise click.UsageError("--tick-spacing requires --version 4 and --fee.")
+    if fee is not None and fee not in _tick_spacing and tick_spacing is None:
+        raise click.UsageError(
+            "Nonstandard fees require --version 4 and --tick-spacing."
         )
-    return int(client.get_price_input(token_in, token_out, qty=qty, fee=fee))
+    if version is None:
+        w3 = Web3(Web3.HTTPProvider(cfg.provider, request_kwargs={"timeout": 30}))
+        clients, network = quote_clients(w3, None, fee)
+        w3 = next(iter(clients.values())).w3
+    else:
+        client = _connect(cfg, version)
+        w3 = client.w3
+        network = _network(w3.eth.chain_id)
+        check_version_supported(version, w3.eth.chain_id)
+        clients = {version: client}
+    chain_id = w3.eth.chain_id
+    if broadcast:
+        check_broadcast_chain_allowed(chain_id, cfg.allow_mainnet, allow_mainnet)
+        if not confirm or not re.fullmatch(r"[0-9]{1,20}\.[a-f0-9]{32}", confirm):
+            raise SafetyError(
+                "Preview the swap first, then pass --confirm PREVIEW_ID with --broadcast."
+            )
+        block = int(confirm.split(".")[0])
+    else:
+        block = w3.eth.block_number
+    w3.eth.default_block = block
+    src = resolve_token(token_in, network)
+    dst = resolve_token(token_out, network)
+    decimals = _token_decimals(w3, src)
+    qty = to_base_units(quantity, decimals)
+    route = best_price(clients, network, src, dst, qty, fee, tick_spacing)
+    return route, w3, decimals
+
+
+def _preview_id(plan: dict[str, Any]) -> str:
+    # A comparison with the reviewed plan, not an authorization credential.
+    data = json.dumps(plan, sort_keys=True, separators=(",", ":")).encode()
+    return f"{plan['block_number']}.{hashlib.sha256(data).hexdigest()[:32]}"
+
+
+def _send_sepolia_v2(
+    client: Any, route: RouteQuote, wallet: str, minimum: int
+) -> bytes:
+    """Sepolia's v2 pair must be executed on the router that quoted it."""
+    if client.netid != route.chain_id or client.w3.eth.chain_id != route.chain_id:
+        raise SafetyError("The signing client is on a different network.")
+    functions = client.router.functions
+    args = (minimum, list(route.path), wallet, client._deadline())
+    value = 0
+    if route.input_token == ETH:
+        fn = functions.swapExactETHForTokens(*args)
+        value = route.amount_in
+    elif route.output_token == ETH:
+        fn = functions.swapExactTokensForETH(route.amount_in, *args)
+    else:
+        fn = functions.swapExactTokensForTokens(route.amount_in, *args)
+    return bytes(
+        client._build_and_send_tx(fn, client._get_tx_params(value), force_estimate=True)
+    )
 
 
 @click.command()
@@ -375,35 +450,21 @@ def quote(
     token_out: str,
     qty: str,
     base_units: bool,
-    fee: int,
-    tick_spacing: int,
+    fee: int | None,
+    tick_spacing: int | None,
 ) -> dict[str, Any]:
-    """Quote QTY input tokens (for example 1 or 0.001)."""
-    quantity = _parse_quantity(qty, base_units)
-    cfg = _config(version)
-    client = _connect(cfg, version)
-    chain_id = int(client.w3.eth.chain_id)
-    check_version_supported(version, chain_id)
-    token_in = resolve_token(token_in, _network(chain_id))
-    token_out = resolve_token(token_out, _network(chain_id))
-    decimals = _token_decimals(client.w3, token_in)
-    qty_in = to_base_units(quantity, decimals)
-    amount_out = quote_input(
-        client, version, token_in, token_out, qty_in, fee, tick_spacing
+    """Compare exact-input routes for QTY tokens (for example 1 or 0.001)."""
+    quantity = parse_quantity(qty, base_units)
+    route, w3, decimals = _lookup(
+        _config(version), token_in, token_out, quantity, fee, tick_spacing
     )
-    result = {
-        "chain_id": chain_id,
-        "version": version,
-        "token_in": token_in,
-        "token_out": token_out,
-        "qty_in": qty_in,
-        "amount_out": amount_out,
-    }
+    result = route_fields(route)
+    result["amount_out"] = route.amount_out
     _humanize(
         result,
-        client.w3,
-        {"qty_in": token_in, "amount_out": token_out},
-        known_decimals={token_in: decimals},
+        w3,
+        {"qty_in": route.input_token, "amount_out": route.output_token},
+        known_decimals={route.input_token: decimals},
     )
     return result
 
@@ -418,6 +479,11 @@ def quote(
     help="Fraction of the quoted output to tolerate as slippage.",
 )
 @_broadcast_options
+@click.option(
+    "--confirm",
+    metavar="PREVIEW_ID",
+    help="Require this reviewed swap preview when broadcasting.",
+)
 @click.pass_obj
 def swap(
     version: int,
@@ -425,83 +491,94 @@ def swap(
     token_out: str,
     qty: str,
     base_units: bool,
-    fee: int,
-    tick_spacing: int,
+    fee: int | None,
+    tick_spacing: int | None,
     slippage: float,
     broadcast: bool,
     allow_mainnet: bool,
+    confirm: str | None,
 ) -> dict[str, Any]:
-    """Preview a swap of QTY input tokens. Pass --broadcast to send."""
-    quantity = _parse_quantity(qty, base_units)
+    """Preview a swap of QTY tokens. Sending requires --broadcast and --confirm."""
+    quantity = parse_quantity(qty, base_units)
     cfg = _config(version)
     check_broadcast_allowed(broadcast, cfg.private_key)
     check_slippage(slippage, cfg.max_slippage)
-    client = _connect(cfg, version, broadcast)
-    chain_id = int(client.w3.eth.chain_id)
-    check_version_supported(version, chain_id)
-    if broadcast:
-        check_broadcast_chain_allowed(chain_id, cfg.allow_mainnet, allow_mainnet)
-    token_in = resolve_token(token_in, _network(chain_id))
-    token_out = resolve_token(token_out, _network(chain_id))
-    decimals = _token_decimals(client.w3, token_in)
-    qty_in = to_base_units(quantity, decimals)
-
-    quoted = quote_input(
-        client, version, token_in, token_out, qty_in, fee, tick_spacing
+    if confirm is not None and not broadcast:
+        raise click.UsageError("--confirm requires --broadcast.")
+    route, w3, decimals = _lookup(
+        cfg,
+        token_in,
+        token_out,
+        quantity,
+        fee,
+        tick_spacing,
+        broadcast=broadcast,
+        allow_mainnet=allow_mainnet,
+        confirm=confirm,
     )
     tolerance = Fraction(str(slippage))
     min_out = (
-        quoted * (tolerance.denominator - tolerance.numerator) // tolerance.denominator
+        route.amount_out
+        * (tolerance.denominator - tolerance.numerator)
+        // tolerance.denominator
     )
-    minimum_key = "min_out" if version == 4 else "estimated_min_out"
-
-    plan = {
-        "chain_id": chain_id,
-        "version": version,
-        "token_in": token_in,
-        "token_out": token_out,
-        "qty_in": qty_in,
-        "quoted_out": quoted,
-        minimum_key: min_out,
-        "slippage": slippage,
-        "broadcast": broadcast,
-    }
+    if min_out <= 0:
+        raise SafetyError("The swap would have no positive minimum output.")
+    sepolia_v2 = route.chain_id == 11155111 and route.version == 2
+    router = (
+        _router_contract_addresses_v2["sepolia"]
+        if sepolia_v2
+        else _router_contract_addresses_v4.get(_network(route.chain_id))
+    )
+    if not router:
+        raise SafetyError("No Universal Router configured for this chain.")
+    plan = route_fields(route)
+    plan.update(
+        router=router,
+        wallet=cfg.address,
+        quoted_out=route.amount_out,
+        min_out=min_out,
+        slippage=slippage,
+    )
+    plan["preview_id"] = _preview_id(plan)
+    plan["broadcast"] = broadcast
     _humanize(
         plan,
-        client.w3,
-        {"qty_in": token_in, "quoted_out": token_out, minimum_key: token_out},
-        known_decimals={token_in: decimals},
+        w3,
+        {
+            "qty_in": route.input_token,
+            "quoted_out": route.output_token,
+            "min_out": route.output_token,
+        },
+        known_decimals={route.input_token: decimals},
     )
-    if version != 4:
-        plan["minimum_note"] = (
-            "v2/v3 requotes at execution; estimated_min_out is advisory"
-        )
     if not broadcast:
-        plan["note"] = "dry-run: pass --broadcast to sign and send"
+        plan["note"] = (
+            "dry-run: review the route and minimum before using --broadcast --confirm PREVIEW_ID"
+        )
         return plan
 
-    if version == 4:
-        # Single-hop v4 swap; fee + tick_spacing identify the pool.
-        from uniswap.types import PoolKey
-
-        c0, c1 = sorted([token_in, token_out], key=str.lower)
-        pool_key = PoolKey(
-            currency0=c0,
-            currency1=c1,
-            fee=fee,
-            tick_spacing=tick_spacing,
-            hooks=ETH,
+    if confirm != plan["preview_id"]:
+        raise SafetyError(
+            "Swap differs from the reviewed preview. Review a new preview."
         )
-        # The CLI already applied slippage; do not reduce the minimum twice.
-        client.set_max_slippage(0)
-        tx_hash = client.make_swap_input(
-            token_in, token_out, qty_in, min_out, swap_pool_key=pool_key
-        )
+    wallet = require_wallet_address(cfg.address)
+    if w3.eth.account.from_key(cfg.private_key).address != wallet:
+        raise SafetyError("Signing key does not match UNISWAP_AGENT_ADDRESS.")
+    # Use a fresh signing client. Its nonce and gas reads must use the latest block.
+    client = _connect(cfg, 2 if sepolia_v2 else 4, True)
+    age = time.time() - client.w3.eth.get_block(route.block_number)["timestamp"]
+    if not 0 <= age <= 300:
+        raise SafetyError("Swap preview is stale. Review a new preview.")
+    if sepolia_v2:
+        tx_hash = _send_sepolia_v2(client, route, wallet, min_out)
     else:
-        tx_hash = client.make_trade(
-            token_in, token_out, qty_in, fee=fee, slippage=slippage
-        )
-    plan["tx_hash"] = tx_hash.hex() if hasattr(tx_hash, "hex") else str(tx_hash)
+        params = route.swap_kwargs(client)
+        # Integer zero keeps the multiplication exact even above 2**53.
+        client.set_max_slippage(0)
+        params["qtycap"] = min_out
+        tx_hash = client.make_swap_input(**params)
+    plan["tx_hash"] = Web3.to_hex(tx_hash)
     return plan
 
 

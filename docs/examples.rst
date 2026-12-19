@@ -218,7 +218,9 @@ balances, allowances or router deployment compatibility.
 :class:`~uniswap.Uniswap4` client on the same chain. It preserves native
 endpoints, checks wrapped currency for legacy pools and passes the quoted
 output as ``qtycap``. The signing client applies its slippage tolerance.
-No other route is selected if execution fails.
+No other route is selected if execution fails. On Sepolia, v2 quotes use a
+separate router and cannot be passed to ``swap_kwargs``. The CLI handles
+that deployment directly.
 
 Explicit routes
 ```````````````
