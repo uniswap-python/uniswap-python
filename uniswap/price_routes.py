@@ -1,22 +1,23 @@
 """Exact-input route discovery and Universal Router swap parameters."""
 
-from collections.abc import Iterator
+from contextlib import suppress
 from dataclasses import dataclass
+from itertools import product
 from typing import NotRequired, TypedDict
 
-from eth_typing.evm import ChecksumAddress
-from web3 import Web3
+from eth_typing.evm import BlockNumber, ChecksumAddress
+from web3 import HTTPProvider, Web3
 from web3.exceptions import BadFunctionCallOutput, ContractLogicError
 
 from .constants import (
     ETH_ADDRESS,
-    ZERO_HOOK,
     _netid_to_name,
     _quoter_contract_addresses_v3,
     _quoter_contract_addresses_v4,
     _router_contract_addresses_v2,
     _tick_spacing,
 )
+from .route_quotes import Request, Result, pool_keys, read_quotes
 from .tokens import get_tokens
 from .types import PoolKey
 from .uniswap import Uniswap
@@ -44,16 +45,6 @@ class SwapParameters(TypedDict):
     fees_legacy: NotRequired[list[int]]
 
 
-def _pool_keys(
-    path: tuple[ChecksumAddress, ...], fees: tuple[int, ...], spacing: int | None = None
-) -> list[PoolKey]:
-    pools = []
-    for a, b, fee in zip(path[:-1], path[1:], fees, strict=True):
-        c0, c1 = sorted([a, b], key=str.lower)
-        pools.append(PoolKey(c0, c1, fee, spacing or _tick_spacing[fee], ZERO_HOOK))
-    return pools
-
-
 @dataclass(frozen=True)
 class RouteQuote(PriceRoute):
     """A fixed exact-input quote. The path uses pool currencies, including WETH."""
@@ -65,6 +56,17 @@ class RouteQuote(PriceRoute):
     amount_in: int
     # Explicit nonstandard spacing is supported only for a pinned, single v4 pool.
     tick_spacing: int | None = None
+
+    gas_estimate: int | None = None
+    gas_price_wei: int | None = None
+    gas_cost_out: int | None = None
+
+    @property
+    def amount_out_after_gas(self) -> int | None:
+        """Estimated net output in output base units. May be negative."""
+        if self.gas_cost_out is None:
+            return None
+        return self.amount_out - self.gas_cost_out
 
     def swap_kwargs(self, client: Uniswap4) -> SwapParameters:
         """Prepare make_swap_input arguments without signing, sending or requoting.
@@ -83,7 +85,7 @@ class RouteQuote(PriceRoute):
             qtycap=self.amount_out,
         )
         if self.version == 4:
-            pools = _pool_keys(self.path, self.fees, self.tick_spacing)
+            pools = pool_keys(self.path, self.fees, self.tick_spacing)
             if len(pools) == 1:
                 params["swap_pool_key"] = pools[0]
             else:
@@ -148,13 +150,23 @@ def find_route(
     *,
     version: int | None = None,
     fee: int | None = None,
+    gas_aware: bool = False,
+    gas_price_wei: int | None = None,
+    batch: bool = True,
+    block_number: int | None = None,
 ) -> RouteQuote:
     """Compare v2-v4 exact-input quotes at one block without sending a transaction.
 
     Supply addresses and a positive integer in input base units. Set version to
     restrict the search to one protocol, or fee in millionths for a direct pool.
-    The highest output among the paths checked wins, before gas costs.
+    By default maximize gross output. With gas_aware=True subtract estimated
+    execution gas, using the specified wei per gas or the quote block's base
+    fee plus median tip. The gross amount remains the swap slippage basis.
+    Disable HTTP JSON-RPC batching with batch=False. Set block_number to
+    reproduce a quote on a provider with historical state.
     """
+    if block_number is not None and (type(block_number) is not int or block_number < 0):
+        raise ValueError("block_number must be a non-negative integer")
     if type(qty) is not int or qty <= 0:
         raise ValueError("qty must be a positive integer in base units")
     if version not in (None, 2, 3, 4):
@@ -168,8 +180,20 @@ def find_route(
     # Keep the caller's default block and wallet state untouched.
     reader = Web3(web3.provider, middleware=web3.middleware_onion.middleware)
     clients, network = quote_clients(reader, version, fee)
-    reader.eth.default_block = reader.eth.block_number
-    return best_price(clients, network, src, dst, qty, fee)
+    reader.eth.default_block = (
+        reader.eth.block_number if block_number is None else block_number
+    )
+    return best_price(
+        clients,
+        network,
+        src,
+        dst,
+        qty,
+        fee,
+        gas_aware=gas_aware,
+        gas_price_wei=gas_price_wei,
+        batch=batch,
+    )
 
 
 def _quote(
@@ -191,7 +215,7 @@ def _quote(
                     tick_spacing=tick_spacing or _tick_spacing[fees[0]],
                 )
             else:
-                pools = _pool_keys(path, fees)
+                pools = pool_keys(path, fees)
                 amount = client.get_price_input(path[0], path[-1], qty=qty, route=pools)
         elif version == 2 or len(fees) > 1:
             # A v2 token pair otherwise defaults to a path through WETH.
@@ -212,73 +236,93 @@ def _quote(
     return PriceRoute(version, path, fees, amount) if amount > 0 else None
 
 
-def _routes(
-    client: Uniswap | Uniswap4,
-    version: int,
+# A fixed probe lets all candidates share one conversion rate, independent
+# of trade size. 10**16 wei is 0.01 ETH.
+_PROBE = 10**16
+
+
+def _gas_price(w3: Web3, block: int) -> int:
+    history = w3.eth.fee_history(1, BlockNumber(block), [50])
+    if (
+        history["oldestBlock"] != block
+        or not history.get("reward")
+        or not history["reward"][0]
+        or not history.get("baseFeePerGas")
+    ):
+        raise ValueError("No fee history for the quote block. Supply a gas price.")
+    return int(history["baseFeePerGas"][0]) + int(history["reward"][0][0])
+
+
+def _gas_units(request: Request, result: Result) -> int:
+    """Approximate full-swap gas, calibrated against Ethereum fork estimates.
+
+    V2 getAmountsOut returns no gas. V3 and v4 report pool work, excluding
+    transaction, router and settlement overhead. See docs/cli.rst for limits.
+    """
+    if request.version == 2:
+        return 155_000 + 60_000 * (len(request.fees) - 1)
+    return result.quoter_gas + (75_000 if request.version == 3 else 90_000)
+
+
+def _paths(
+    clients: dict[int, Uniswap | Uniswap4],
     network: str,
     src: ChecksumAddress,
     dst: ChecksumAddress,
     qty: int,
     fee: int | None,
-    tick_spacing: int | None,
-) -> Iterator[PriceRoute]:
-    if version == 1:
-        result = _quote(client, version, (src, dst), (3000,), qty)
-        if result:
-            yield result
-        return
-
-    if isinstance(client, Uniswap4):
-        bridge = Web3.to_checksum_address(ETH_ADDRESS)
-    else:
-        try:
-            bridge = client.get_weth_address()
-        except (ContractLogicError, BadFunctionCallOutput):
-            return
-        src = bridge if src == ETH_ADDRESS else src
-        dst = bridge if dst == ETH_ADDRESS else dst
-    if src == dst:
-        return
-
-    tiers = (
-        (3000,)
-        if version == 2
-        else ((fee,) if fee is not None else tuple(_tick_spacing))
-    )
-    for tier in tiers:
-        direct = _quote(client, version, (src, dst), (tier,), qty, tick_spacing)
-        if direct:
-            yield direct
-
-    # An explicit fee limits the search to direct pools.
-    if fee is not None:
-        return
-    if bridge in (src, dst):
-        if network not in {"mainnet", "arbitrum", "base", "optimism", "unichain"}:
-            return
-        bridge = get_tokens(network)["USDC"]
-        if bridge in (src, dst):
-            return
-
-    # For exact input to distinct pools, a better first leg supplies more
-    # input to every second leg. Requote the whole path for each final tier.
-    first_fee = tiers[0]
-    if len(tiers) > 1:
-        first_legs = (
-            _quote(client, version, (src, bridge), (tier,), qty) for tier in tiers
+    spacing: int | None,
+    gas_aware: bool,
+) -> tuple[list[Request], list[Request], list[Request], bool]:
+    direct: list[Request] = []
+    via: list[Request] = []
+    probes: list[Request] = []
+    native = Web3.to_checksum_address(ETH_ADDRESS)
+    wrapped_native = None
+    for version, client in clients.items():
+        if version == 1:
+            direct.append(Request(1, (src, dst), (3000,), qty))
+            continue
+        if isinstance(client, Uniswap4):
+            bridge = native
+        else:
+            try:
+                bridge = client.get_weth_address()
+                wrapped_native = bridge
+            except (ContractLogicError, BadFunctionCallOutput):
+                continue
+        start = bridge if src == native else src
+        end = bridge if dst == native else dst
+        if start == end:
+            continue
+        standard = (3000,) if version == 2 else tuple(_tick_spacing)
+        tiers = (fee,) if fee is not None else standard
+        direct.extend(
+            Request(version, (start, end), (tier,), qty, spacing) for tier in tiers
         )
-        first = max(
-            (leg for leg in first_legs if leg is not None),
-            key=lambda leg: leg.amount_out,
-            default=None,
+        if gas_aware and end != bridge:
+            probes.extend(
+                Request(version, (bridge, end), (tier,), _PROBE) for tier in standard
+            )
+        if fee is not None:
+            continue
+        if bridge in (start, end):
+            if network not in {"mainnet", "arbitrum", "base", "optimism", "unichain"}:
+                continue
+            bridge = get_tokens(network)["USDC"]
+            if bridge in (start, end):
+                continue
+        via.extend(
+            Request(version, (start, bridge, end), pair, qty)
+            for pair in product(tiers, repeat=2)
         )
-        if first is None:
-            return
-        first_fee = first.fees[0]
-    for tier in tiers:
-        via = _quote(client, version, (src, bridge, dst), (first_fee, tier), qty)
-        if via:
-            yield via
+    # V2/v3 routers know the wrapped native token even on networks without
+    # a symbol list. For v4 alone the list is an optional shortcut.
+    if gas_aware and wrapped_native is None and 4 in clients:
+        with suppress(ValueError):
+            wrapped_native = get_tokens(network).get("WETH")
+    native_output = dst in (native, wrapped_native)
+    return direct, via, [] if native_output else probes, native_output
 
 
 def best_price(
@@ -289,37 +333,111 @@ def best_price(
     qty: int,
     fee: int | None,
     tick_spacing: int | None = None,
+    *,
+    gas_aware: bool = False,
+    gas_price_wei: int | None = None,
+    batch: bool = True,
 ) -> RouteQuote:
-    """Compare gross output, preferring fewer hops for equal amounts."""
+    """Rank pinned exact-input quotes. Prefer fewer hops for equal outputs."""
     if src == dst:
         raise ValueError("Input and output currencies must differ")
     if tick_spacing is not None and (set(clients) != {4} or fee is None):
         raise ValueError("Tick spacing requires a single v4 fee")
-    candidates = (
-        route
-        for version, client in clients.items()
-        for route in _routes(client, version, network, src, dst, qty, fee, tick_spacing)
+    if gas_price_wei is not None:
+        if type(gas_price_wei) is not int or gas_price_wei < 0:
+            raise ValueError("Expected a non-negative integer wei per gas")
+        gas_aware = True
+    if gas_aware and 1 in clients:
+        raise ValueError("Gas-aware routing requires v2, v3 or v4")
+    w3 = next(iter(clients.values())).w3
+    pinned = w3.eth.default_block
+    if not isinstance(pinned, int):
+        raise TypeError("Pin the block before comparing prices")
+    block = int(pinned)
+    use_batch = (
+        batch
+        and 1 not in clients
+        and isinstance(getattr(w3, "provider", None), HTTPProvider)
     )
-    best = max(
-        candidates, key=lambda route: (route.amount_out, -len(route.path)), default=None
+    results: dict[Request, Result] = {}
+
+    def fetch(requests: list[Request]) -> None:
+        unique = list(dict.fromkeys(r for r in requests if r not in results))
+        if use_batch or gas_aware:
+            results.update(read_quotes(w3, clients, unique, block, use_batch))
+            return
+        for r in unique:
+            quote = _quote(
+                clients[r.version], r.version, r.path, r.fees, r.qty, r.spacing
+            )
+            if quote is not None:
+                results[r] = Result(quote.amount_out, 0)
+
+    direct, via, probes, native_output = _paths(
+        clients, network, src, dst, qty, fee, tick_spacing, gas_aware
     )
-    if best is None:
+    if gas_aware:
+        # A lower-output first hop can be cheaper. Quote every fee pair.
+        fetch(direct + via + probes)
+    else:
+        # For gross output a better first leg supplies more to every second leg.
+        first = [
+            Request(r.version, r.path[:2], r.fees[:1], qty)
+            for r in via
+            if r.version != 2
+        ]
+        fetch(direct + first + [r for r in via if r.version == 2])
+        winners: dict[int, Request] = {}
+        for r in first:
+            if r in results and (
+                r.version not in winners
+                or results[r].amount > results[winners[r.version]].amount
+            ):
+                winners[r.version] = r
+        via = [
+            r
+            for r in via
+            if r.version == 2
+            or (r.version in winners and winners[r.version].fees[0] == r.fees[0])
+        ]
+        fetch([r for r in via if r.version != 2])
+
+    candidates = [r for r in direct + via if r in results]
+    if not candidates:
         raise ValueError(
             "No positive quote for this pair and amount on the routes checked"
         )
-    w3 = next(iter(clients.values())).w3
-    block = w3.eth.default_block
-    if not isinstance(block, int):
-        raise TypeError("Pin the block before comparing prices")
+    costs: dict[Request, int] = {}
+    if gas_aware:
+        if gas_price_wei is None:
+            gas_price_wei = _gas_price(w3, block)
+        if gas_price_wei == 0 or native_output:
+            rate = _PROBE
+        else:
+            rate = max((results[r].amount for r in probes if r in results), default=0)
+            if not rate:
+                raise ValueError(
+                    "Cannot convert gas to output units. No direct native currency quote."
+                )
+        for r in candidates:
+            cost = _gas_units(r, results[r]) * gas_price_wei * rate
+            costs[r] = (cost + _PROBE - 1) // _PROBE
+
+    best = max(
+        candidates, key=lambda r: (results[r].amount - costs.get(r, 0), -len(r.path))
+    )
     return RouteQuote(
         version=best.version,
         path=best.path,
         fees=best.fees,
-        amount_out=best.amount_out,
+        amount_out=results[best].amount,
         chain_id=w3.eth.chain_id,
         block_number=block,
         input_token=src,
         output_token=dst,
         amount_in=qty,
         tick_spacing=tick_spacing,
+        gas_estimate=_gas_units(best, results[best]) if gas_aware else None,
+        gas_price_wei=gas_price_wei,
+        gas_cost_out=costs.get(best),
     )

@@ -181,6 +181,7 @@ def _standard_fee(text: str) -> int:
 @main.command()
 @click.argument("token_in")
 @click.argument("token_out")
+@trading.routing_options
 @click.argument("tokens", required=False, metavar="[AMOUNT]")
 @click.option(
     "--base-units", is_flag=True, help="Read positional AMOUNT as integer base units."
@@ -209,6 +210,9 @@ def price(
     token_in: str,
     token_out: str,
     tokens: str | None,
+    gas_aware: bool,
+    gas_price_wei: int | None,
+    no_batch: bool,
     base_units: bool,
     raw: bool,
     quantity: int | None,
@@ -242,7 +246,17 @@ def price(
     if quantity is None:
         decimals = 18 if src == ETH_ADDRESS else uni.get_token(src).decimals
         quantity = trading.to_base_units(amount or Fraction(1), decimals)
-    route = best_price(clients, network, src, dst, quantity, fee)
+    route = best_price(
+        clients,
+        network,
+        src,
+        dst,
+        quantity,
+        fee,
+        gas_aware=gas_aware,
+        gas_price_wei=gas_price_wei,
+        batch=not no_batch,
+    )
     amount_out = route.amount_out
     logging.getLogger(__name__).info(
         "Block %s, v%d, path %s, fees %s",
@@ -257,7 +271,9 @@ def price(
         result = trading.route_fields(route)
         result["amount_out"] = route.amount_out
         if not raw:
-            trading.add_units(result, "amount_out", decimals)
+            for key in ("amount_out", "gas_cost_out", "amount_out_after_gas"):
+                if key in result:
+                    trading.add_units(result, key, decimals)
         return result
     click.echo(amount_out if raw else amount_out / 10**decimals)
     return None

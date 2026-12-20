@@ -236,7 +236,7 @@ def test_route_rejects_invalid_input_without_rpc(overrides):
     from uniswap import find_route
 
     w3 = Mock()
-    params = {"qty": 1, **overrides}
+    params: dict = {"qty": 1, **overrides}
     with pytest.raises(ValueError):
         find_route(w3, ETH_ADDRESS, DAI, **params)
     assert not w3.mock_calls
@@ -437,3 +437,136 @@ def test_universal_router_gas_parameters_use_current_rpc_fees(base_fee):
         assert params["maxFeePerGas"] == 2 * base_fee + 1_000_000_007
         assert params["maxPriorityFeePerGas"] == 1_000_000_007
         assert "gasPrice" not in params
+
+
+def test_gas_ranking_and_reviewed_minimum(trading_clients, monkeypatch):
+    from uniswap import price_routes as routing
+    from uniswap.route_quotes import Result
+
+    _, clients = trading_clients
+    w3 = clients[4].w3
+    w3.eth.fee_history.return_value = {
+        "oldestBlock": 123456,
+        "baseFeePerGas": [900_000_000],
+        "reward": [[100_000_000]],
+    }
+
+    def quotes(reader, _, requests, block, batch):
+        assert reader is w3 and block == 123456
+        assert len(requests) == 9  # Same input size as native conversion probe.
+        return {
+            r: Result(
+                20_000_000 if r.version == 3 else 19_990_000,
+                120_000 if r.version == 3 else 40_000,
+            )
+            for r in requests
+        }
+
+    monkeypatch.setattr(routing, "read_quotes", quotes)
+    args = ["ETH", "USDC", "0.01", "--gas-aware"]
+    p, q, plan = (price(cmd, *args) for cmd in ("price", "quote", "swap"))
+    assert p["version"] == q["version"] == plan["version"] == 4
+    assert q["gas_estimate"] == 130_000
+    assert q["gas_price_wei"] == 10**9
+    assert q["gas_cost_out"] == 260_000
+    assert q["amount_out_after_gas_human"] == "19.73"
+    assert p["amount_out_after_gas"] == plan["amount_out_after_gas"] == 19_730_000
+    assert plan["min_out"] == 19_990_000 * 99 // 100
+    assert price("quote", *args, "--gas-price-gwei", "0")["version"] == 3
+    error = price(
+        "swap",
+        *args,
+        "--gas-price-gwei",
+        "0",
+        "--confirm",
+        plan["preview_id"],
+        "--broadcast",
+        "--allow-mainnet",
+        expected=2,
+    )
+    assert error["kind"] == "safety"
+    clients[4].make_swap_input.assert_not_called()
+
+
+def test_gas_aware_search_compares_every_first_fee(trading_clients, monkeypatch):
+    from uniswap import price_routes as routing
+    from uniswap.route_quotes import Result
+
+    def quotes(reader, clients, requests, block, batch):
+        assert len([r for r in requests if len(r.path) == 3]) == 16
+        assert len(requests) == len(set(requests))
+        return {
+            r: Result(10**16, 10_000 if r.fees == (500, 3000) else 50_000)
+            for r in requests
+        }
+
+    monkeypatch.setattr(routing, "read_quotes", quotes)
+    result = price(
+        "--version", "3", "quote", "DAI", "ETH", "1", "--gas-price-gwei", "0.000000001"
+    )
+    assert result["fees"] == [500, 3000]
+    assert result["gas_cost_out"] == 85_000
+    assert result["amount_out_after_gas"] == 10**16 - 85_000
+
+
+def test_missing_gas_reference_fails_closed(trading_clients, monkeypatch):
+    from uniswap import price_routes as routing
+    from uniswap.route_quotes import Result
+
+    def quotes(reader, clients, requests, block, batch):
+        return {r: Result(100, 1) for r in requests if r.qty == 10**18}
+
+    monkeypatch.setattr(routing, "read_quotes", quotes)
+    err = price("quote", "ETH", "USDC", "1", "--gas-price-gwei", "1", expected=1)
+    assert "Cannot convert" in err["error"]
+
+
+def test_negative_net_amount_and_rounding(trading_clients, monkeypatch):
+    from uniswap import price_routes as routing
+    from uniswap.route_quotes import Result
+
+    def quotes(reader, clients, requests, block, batch):
+        return {r: Result(1 if r.qty == 1 else 20_000_001, 0) for r in requests}
+
+    monkeypatch.setattr(routing, "read_quotes", quotes)
+    r = price(
+        "--version",
+        "2",
+        "quote",
+        "ETH",
+        "USDC",
+        "1",
+        "--base-units",
+        "--gas-price-gwei",
+        "1",
+    )
+    assert r["gas_cost_out"] == 310_001
+    assert r["amount_out_after_gas_human"] == "-0.31"
+    assert (
+        price("price", "ETH", "USDC", "--gas-price-gwei", "0.0000000001", expected=2)[
+            "kind"
+        ]
+        == "usage"
+    )
+
+
+@pytest.mark.parametrize("network", ["xdai", "harmony_mainnet"])
+@pytest.mark.parametrize("wrapped_output", [False, True])
+def test_gas_ranking_without_token_list(clients, monkeypatch, network, wrapped_output):
+    from uniswap import price_routes as routing
+    from uniswap.route_quotes import Result
+
+    client = clients[2]
+    client.w3.eth.default_block = 123456
+    dst = WETH if wrapped_output else USDC
+
+    def quotes(reader, _, requests, block, batch):
+        probes = [r.path for r in requests if r.qty == 10**16]
+        assert probes == ([] if wrapped_output else [(WETH, USDC)])
+        return {r: Result(2 * r.qty, 0) for r in requests}
+
+    monkeypatch.setattr(routing, "read_quotes", quotes)
+    route = routing.best_price(
+        {2: client}, network, DAI, dst, 10**18, None, gas_price_wei=1
+    )
+    assert route.gas_cost_out == (155_000 if wrapped_output else 310_000)

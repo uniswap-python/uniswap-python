@@ -180,8 +180,8 @@ def _humanize(
 def add_units(amounts: dict[str, Any], key: str, decimals: int) -> None:
     """Preserve exact base units, including amounts beyond float precision."""
     amounts[f"decimals_{key}"] = decimals
-    whole, fraction = divmod(amounts[key], 10**decimals)
-    amounts[f"{key}_human"] = str(whole)
+    whole, fraction = divmod(abs(amounts[key]), 10**decimals)
+    amounts[f"{key}_human"] = ("-" if amounts[key] < 0 else "") + str(whole)
     if fraction:
         amounts[f"{key}_human"] += f".{fraction:0{decimals}d}".rstrip("0")
 
@@ -291,6 +291,31 @@ def _network(chain_id: int) -> str:
     return _netid_to_name.get(chain_id, str(chain_id))
 
 
+def _gas_price_wei(text: str) -> int:
+    value = _decimal(text) * 10**9
+    if value.denominator != 1:
+        raise click.BadParameter("use whole wei per gas")
+    return value.numerator
+
+
+def routing_options(func: Callable[..., Any]) -> Callable[..., Any]:
+    func = click.option(
+        "--no-batch", is_flag=True, help="Send individual RPC requests."
+    )(func)
+    func = click.option(
+        "--gas-price-gwei",
+        "gas_price_wei",
+        type=_gas_price_wei,
+        metavar="GWEI",
+        help="Rank with this price instead of block fee history. Does not set transaction fees.",
+    )(func)
+    return click.option(
+        "--gas-aware",
+        is_flag=True,
+        help="Rank by estimated output after execution gas. The quoted output stays gross.",
+    )(func)
+
+
 def _trade_args(func: Callable[..., Any]) -> Callable[..., Any]:
     func = click.option(
         "--tick-spacing",
@@ -338,6 +363,13 @@ def route_fields(route: RouteQuote) -> dict[str, Any]:
         "token_out": route.output_token,
         "qty_in": route.amount_in,
     }
+    if route.gas_cost_out is not None:
+        result.update(
+            gas_estimate=route.gas_estimate,
+            gas_price_wei=route.gas_price_wei,
+            gas_cost_out=route.gas_cost_out,
+            amount_out_after_gas=route.amount_out_after_gas,
+        )
     if route.version == 4:
         result["tick_spacings"] = [
             route.tick_spacing or _tick_spacing[f] for f in route.fees
@@ -352,6 +384,9 @@ def _lookup(
     quantity: int | Fraction,
     fee: int | None,
     tick_spacing: int | None,
+    gas_aware: bool,
+    gas_price_wei: int | None,
+    no_batch: bool,
     *,
     broadcast: bool = False,
     allow_mainnet: bool = False,
@@ -391,7 +426,18 @@ def _lookup(
     dst = resolve_token(token_out, network)
     decimals = _token_decimals(w3, src)
     qty = to_base_units(quantity, decimals)
-    route = best_price(clients, network, src, dst, qty, fee, tick_spacing)
+    route = best_price(
+        clients,
+        network,
+        src,
+        dst,
+        qty,
+        fee,
+        tick_spacing,
+        gas_aware=gas_aware,
+        gas_price_wei=gas_price_wei,
+        batch=not no_batch,
+    )
     return route, w3, decimals
 
 
@@ -456,6 +502,7 @@ def status(version: int) -> dict[str, Any]:
 
 @click.command()
 @_trade_args
+@routing_options
 @click.pass_obj
 def quote(
     version: int,
@@ -465,18 +512,34 @@ def quote(
     base_units: bool,
     fee: int | None,
     tick_spacing: int | None,
+    gas_aware: bool,
+    gas_price_wei: int | None,
+    no_batch: bool,
 ) -> dict[str, Any]:
     """Compare exact-input routes for QTY tokens (for example 1 or 0.001)."""
     quantity = parse_quantity(qty, base_units)
     route, w3, decimals = _lookup(
-        _config(version), token_in, token_out, quantity, fee, tick_spacing
+        _config(version),
+        token_in,
+        token_out,
+        quantity,
+        fee,
+        tick_spacing,
+        gas_aware,
+        gas_price_wei,
+        no_batch,
     )
     result = route_fields(route)
     result["amount_out"] = route.amount_out
     _humanize(
         result,
         w3,
-        {"qty_in": route.input_token, "amount_out": route.output_token},
+        {
+            "qty_in": route.input_token,
+            "amount_out": route.output_token,
+            "gas_cost_out": route.output_token,
+            "amount_out_after_gas": route.output_token,
+        },
         known_decimals={route.input_token: decimals},
     )
     return result
@@ -484,6 +547,7 @@ def quote(
 
 @click.command()
 @_trade_args
+@routing_options
 @click.option(
     "--slippage",
     type=float,
@@ -506,6 +570,9 @@ def swap(
     base_units: bool,
     fee: int | None,
     tick_spacing: int | None,
+    gas_aware: bool,
+    gas_price_wei: int | None,
+    no_batch: bool,
     slippage: float,
     broadcast: bool,
     allow_mainnet: bool,
@@ -525,6 +592,9 @@ def swap(
         quantity,
         fee,
         tick_spacing,
+        gas_aware,
+        gas_price_wei,
+        no_batch,
         broadcast=broadcast,
         allow_mainnet=allow_mainnet,
         confirm=confirm,
@@ -562,6 +632,8 @@ def swap(
             "qty_in": route.input_token,
             "quoted_out": route.output_token,
             "min_out": route.output_token,
+            "gas_cost_out": route.output_token,
+            "amount_out_after_gas": route.output_token,
         },
         known_decimals={route.input_token: decimals},
     )
