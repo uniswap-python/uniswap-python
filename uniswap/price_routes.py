@@ -1,5 +1,6 @@
 """Exact-input route discovery and Universal Router swap parameters."""
 
+from contextlib import suppress
 from dataclasses import dataclass
 from itertools import product
 from typing import NotRequired, TypedDict
@@ -272,11 +273,12 @@ def _paths(
     fee: int | None,
     spacing: int | None,
     gas_aware: bool,
-) -> tuple[list[Request], list[Request], list[Request]]:
+) -> tuple[list[Request], list[Request], list[Request], bool]:
     direct: list[Request] = []
     via: list[Request] = []
     probes: list[Request] = []
     native = Web3.to_checksum_address(ETH_ADDRESS)
+    wrapped_native = None
     for version, client in clients.items():
         if version == 1:
             direct.append(Request(1, (src, dst), (3000,), qty))
@@ -286,6 +288,7 @@ def _paths(
         else:
             try:
                 bridge = client.get_weth_address()
+                wrapped_native = bridge
             except (ContractLogicError, BadFunctionCallOutput):
                 continue
         start = bridge if src == native else src
@@ -313,7 +316,13 @@ def _paths(
             Request(version, (start, bridge, end), pair, qty)
             for pair in product(tiers, repeat=2)
         )
-    return direct, via, probes
+    # V2/v3 routers know the wrapped native token even on networks without
+    # a symbol list. For v4 alone the list is an optional shortcut.
+    if gas_aware and wrapped_native is None and 4 in clients:
+        with suppress(ValueError):
+            wrapped_native = get_tokens(network).get("WETH")
+    native_output = dst in (native, wrapped_native)
+    return direct, via, [] if native_output else probes, native_output
 
 
 def best_price(
@@ -364,7 +373,7 @@ def best_price(
             if quote is not None:
                 results[r] = Result(quote.amount_out, 0)
 
-    direct, via, probes = _paths(
+    direct, via, probes, native_output = _paths(
         clients, network, src, dst, qty, fee, tick_spacing, gas_aware
     )
     if gas_aware:
@@ -402,11 +411,7 @@ def best_price(
     if gas_aware:
         if gas_price_wei is None:
             gas_price_wei = _gas_price(w3, block)
-        if (
-            gas_price_wei == 0
-            or dst == ETH_ADDRESS
-            or dst == get_tokens(network).get("WETH")
-        ):
+        if gas_price_wei == 0 or native_output:
             rate = _PROBE
         else:
             rate = max((results[r].amount for r in probes if r in results), default=0)

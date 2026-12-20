@@ -548,3 +548,25 @@ def test_negative_net_amount_and_rounding(trading_clients, monkeypatch):
         ]
         == "usage"
     )
+
+
+@pytest.mark.parametrize("network", ["xdai", "harmony_mainnet"])
+@pytest.mark.parametrize("wrapped_output", [False, True])
+def test_gas_ranking_without_token_list(clients, monkeypatch, network, wrapped_output):
+    from uniswap import price_routes as routing
+    from uniswap.route_quotes import Result
+
+    client = clients[2]
+    client.w3.eth.default_block = 123456
+    dst = WETH if wrapped_output else USDC
+
+    def quotes(reader, _, requests, block, batch):
+        probes = [r.path for r in requests if r.qty == 10**16]
+        assert probes == ([] if wrapped_output else [(WETH, USDC)])
+        return {r: Result(2 * r.qty, 0) for r in requests}
+
+    monkeypatch.setattr(routing, "read_quotes", quotes)
+    route = routing.best_price(
+        {2: client}, network, DAI, dst, 10**18, None, gas_price_wei=1
+    )
+    assert route.gas_cost_out == (155_000 if wrapped_output else 310_000)
