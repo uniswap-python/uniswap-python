@@ -611,7 +611,11 @@ an RPC endpoint and no wallet. Quantities in Python are integer base units.</p>
 </div>
 <p>The search uses the same direct and two-hop candidates as <a class="reference internal" href="cli.html"><span class="doc">Command line interface</span></a>.
 It compares output before gas at a single block. Pass <code class="docutils literal notranslate"><span class="pre">version=3,</span> <span class="pre">fee=500</span></code>
-to restrict the search to one direct v3 pool. A quote does not verify
+to restrict the search to one direct v3 pool. Pass <code class="docutils literal notranslate"><span class="pre">gas_aware=True</span></code> to
+rank by <code class="docutils literal notranslate"><span class="pre">quote.amount_out_after_gas</span></code>, or <code class="docutils literal notranslate"><span class="pre">gas_price_wei=10**9</span></code> to rank
+at a fixed 1 gwei. <code class="docutils literal notranslate"><span class="pre">quote.amount_out</span></code> always gives the gross output.
+Set <code class="docutils literal notranslate"><span class="pre">batch=False</span></code> for serial calls and <code class="docutils literal notranslate"><span class="pre">block_number</span></code> for historical
+comparisons. A quote does not verify
 balances, allowances or router deployment compatibility.</p>
 <p><code class="docutils literal notranslate"><span class="pre">swap_kwargs</span></code> prepares the chosen route for a synchronous
 <a class="reference internal" href="api.html#uniswap.Uniswap4" title="uniswap.Uniswap4"><code class="xref py py-class docutils literal notranslate"><span class="pre">Uniswap4</span></code></a> client on the same chain. It preserves native

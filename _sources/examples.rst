@@ -211,7 +211,11 @@ an RPC endpoint and no wallet. Quantities in Python are integer base units.
 
 The search uses the same direct and two-hop candidates as :doc:`cli`.
 It compares output before gas at a single block. Pass ``version=3, fee=500``
-to restrict the search to one direct v3 pool. A quote does not verify
+to restrict the search to one direct v3 pool. Pass ``gas_aware=True`` to
+rank by ``quote.amount_out_after_gas``, or ``gas_price_wei=10**9`` to rank
+at a fixed 1 gwei. ``quote.amount_out`` always gives the gross output.
+Set ``batch=False`` for serial calls and ``block_number`` for historical
+comparisons. A quote does not verify
 balances, allowances or router deployment compatibility.
 
 ``swap_kwargs`` prepares the chosen route for a synchronous

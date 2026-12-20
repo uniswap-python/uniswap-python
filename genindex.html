@@ -364,19 +364,52 @@
 </li>
       </ul></li>
       <li>
+    --gas-aware
+
+      <ul>
+        <li><a href="cli.html#cmdoption-unipy-price-gas-aware">unipy-price command line option</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-quote-gas-aware">unipy-quote command line option</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-swap-gas-aware">unipy-swap command line option</a>
+</li>
+      </ul></li>
+      <li>
+    --gas-price-gwei
+
+      <ul>
+        <li><a href="cli.html#cmdoption-unipy-price-gas-price-gwei">unipy-price command line option</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-quote-gas-price-gwei">unipy-quote command line option</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-swap-gas-price-gwei">unipy-swap command line option</a>
+</li>
+      </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li>
     --json
 
       <ul>
         <li><a href="cli.html#cmdoption-unipy-json">unipy command line option</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li>
     --metadata
 
       <ul>
         <li><a href="cli.html#cmdoption-unipy-tokendb-metadata">unipy-tokendb command line option</a>
+</li>
+      </ul></li>
+      <li>
+    --no-batch
+
+      <ul>
+        <li><a href="cli.html#cmdoption-unipy-price-no-batch">unipy-price command line option</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-quote-no-batch">unipy-quote command line option</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-swap-no-batch">unipy-swap command line option</a>
 </li>
       </ul></li>
       <li>
@@ -455,6 +488,8 @@
         <li><a href="api.html#uniswap.token.ERC20Token.address">(uniswap.token.ERC20Token attribute)</a>
 </li>
       </ul></li>
+      <li><a href="api.html#uniswap.RouteQuote.amount_out_after_gas">amount_out_after_gas (uniswap.RouteQuote property)</a>
+</li>
       <li><a href="api.html#uniswap.AsyncUniswap4.approval">approval() (uniswap.AsyncUniswap4 method)</a>
 
       <ul>
@@ -1801,6 +1836,12 @@
 </li>
         <li><a href="cli.html#cmdoption-unipy-price-fee">--fee</a>
 </li>
+        <li><a href="cli.html#cmdoption-unipy-price-gas-aware">--gas-aware</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-price-gas-price-gwei">--gas-price-gwei</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-price-no-batch">--no-batch</a>
+</li>
         <li><a href="cli.html#cmdoption-unipy-price-quantity">--quantity</a>
 </li>
         <li><a href="cli.html#cmdoption-unipy-price-raw">--raw</a>
@@ -1820,6 +1861,12 @@
 </li>
         <li><a href="cli.html#cmdoption-unipy-quote-fee">--fee</a>
 </li>
+        <li><a href="cli.html#cmdoption-unipy-quote-gas-aware">--gas-aware</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-quote-gas-price-gwei">--gas-price-gwei</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-quote-no-batch">--no-batch</a>
+</li>
         <li><a href="cli.html#cmdoption-unipy-quote-tick-spacing">--tick-spacing</a>
 </li>
         <li><a href="cli.html#cmdoption-unipy-quote-arg-QTY">QTY</a>
@@ -1829,6 +1876,8 @@
         <li><a href="cli.html#cmdoption-unipy-quote-arg-TOKEN_OUT">TOKEN_OUT</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li>
     unipy-swap command line option
 
@@ -1843,6 +1892,12 @@
 </li>
         <li><a href="cli.html#cmdoption-unipy-swap-fee">--fee</a>
 </li>
+        <li><a href="cli.html#cmdoption-unipy-swap-gas-aware">--gas-aware</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-swap-gas-price-gwei">--gas-price-gwei</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-swap-no-batch">--no-batch</a>
+</li>
         <li><a href="cli.html#cmdoption-unipy-swap-slippage">--slippage</a>
 </li>
         <li><a href="cli.html#cmdoption-unipy-swap-tick-spacing">--tick-spacing</a>
@@ -1854,8 +1909,6 @@
         <li><a href="cli.html#cmdoption-unipy-swap-arg-TOKEN_OUT">TOKEN_OUT</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li>
     unipy-token command line option
 

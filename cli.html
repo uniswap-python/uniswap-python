@@ -361,6 +361,8 @@
             <nav aria-label="Page">
                 <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#find-a-price">Find a price</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#ranking-routes-after-gas">Ranking routes after gas</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#benchmarking-against-uniswap">Benchmarking against Uniswap</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#migrating-from-0-9-2">Migrating from 0.9.2</a></li>
 </ul>
 </li>
@@ -449,14 +451,113 @@ fees in millionths and, for v4, tick spacings.</p>
 or native currency on v4. If that token is an endpoint, it tries USDC
 on Ethereum, Arbitrum, Base, Optimism and Unichain unless USDC is already
 in the pair. For each protocol it takes the highest-output first leg
-and quotes the full path at each final fee tier.</p></li>
+and quotes the full path at each final fee tier in gross mode.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--version</span></code> or <code class="docutils literal notranslate"><span class="pre">UNISWAP_VERSION</span></code> limits the search to one protocol.
 <code class="docutils literal notranslate"><span class="pre">--fee</span></code> selects direct pools at that tier. To query one pool, set
 both, for example <code class="docutils literal notranslate"><span class="pre">unipy</span> <span class="pre">--version</span> <span class="pre">3</span> <span class="pre">price</span> <span class="pre">ETH</span> <span class="pre">USDC</span> <span class="pre">--fee</span> <span class="pre">0.05%</span></code>.</p></li>
 <li><p>The search skips reverting pools and prefers fewer hops on ties.
-It does not split trades, mix protocols or subtract gas costs. Each
-route adds RPC calls, so a pinned lookup is faster.</p></li>
+It does not split trades or mix protocols. HTTP providers receive groups
+of up to ten independent quote calls at the same block. The router retries
+serially for JSON-RPC errors -32600 and -32601. Use <code class="docutils literal notranslate"><span class="pre">--no-batch</span></code>
+on providers that reject JSON-RPC batches or require custom middleware.</p></li>
 </ul>
+<section id="ranking-routes-after-gas">
+<h3>Ranking routes after gas<a class="headerlink" href="#ranking-routes-after-gas" title="Link to this heading">#</a></h3>
+<p>Use <code class="docutils literal notranslate"><span class="pre">unipy</span> <span class="pre">quote</span> <span class="pre">ETH</span> <span class="pre">USDC</span> <span class="pre">0.001</span> <span class="pre">--gas-aware</span></code> to rank by estimated output
+after execution gas. This can favor a cheaper route with a slightly smaller
+gross output. The search compares every first and second fee combination
+for each supported two-hop path. More comparisons cost more RPC calls.</p>
+<p><code class="docutils literal notranslate"><span class="pre">price</span></code>, <code class="docutils literal notranslate"><span class="pre">quote</span></code> and <code class="docutils literal notranslate"><span class="pre">swap</span></code> accept the same flags. The default ranks by
+gross output. With either ranking, <code class="docutils literal notranslate"><span class="pre">price</span></code> prints the selected pool output.
+In JSON, <code class="docutils literal notranslate"><span class="pre">amount_out_after_gas</span></code> deducts <code class="docutils literal notranslate"><span class="pre">gas_cost_out</span></code> in output base units.
+It may be negative. The swap minimum still applies to the gross output.
+Use the same options to confirm a preview.</p>
+<p>The example below fixes the gas price at 1 gwei for ranking. Compare it
+with the preceding 0.001 ETH example. These are generated sample quotes.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>unipy<span class="w"> </span>--json<span class="w"> </span>price<span class="w"> </span>ETH<span class="w"> </span>USDC<span class="w"> </span><span class="m">0</span>.001<span class="w"> </span>--gas-price-gwei<span class="w"> </span><span class="m">1</span>
+<span class="go">{</span>
+<span class="go">  &quot;chain_id&quot;: 1,</span>
+<span class="go">  &quot;block_number&quot;: 12345678,</span>
+<span class="go">  &quot;version&quot;: 4,</span>
+<span class="go">  &quot;route&quot;: [</span>
+<span class="go">    &quot;0x0000000000000000000000000000000000000000&quot;,</span>
+<span class="go">    &quot;0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&quot;</span>
+<span class="go">  ],</span>
+<span class="go">  &quot;fees&quot;: [</span>
+<span class="go">    100</span>
+<span class="go">  ],</span>
+<span class="go">  &quot;token_in&quot;: &quot;0x0000000000000000000000000000000000000000&quot;,</span>
+<span class="go">  &quot;token_out&quot;: &quot;0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&quot;,</span>
+<span class="go">  &quot;qty_in&quot;: 1000000000000000,</span>
+<span class="go">  &quot;gas_estimate&quot;: 130000,</span>
+<span class="go">  &quot;gas_price_wei&quot;: 1000000000,</span>
+<span class="go">  &quot;gas_cost_out&quot;: 406250,</span>
+<span class="go">  &quot;amount_out_after_gas&quot;: 2717750,</span>
+<span class="go">  &quot;tick_spacings&quot;: [</span>
+<span class="go">    1</span>
+<span class="go">  ],</span>
+<span class="go">  &quot;amount_out&quot;: 3124000,</span>
+<span class="go">  &quot;decimals_amount_out&quot;: 6,</span>
+<span class="go">  &quot;amount_out_human&quot;: &quot;3.124&quot;,</span>
+<span class="go">  &quot;decimals_gas_cost_out&quot;: 6,</span>
+<span class="go">  &quot;gas_cost_out_human&quot;: &quot;0.40625&quot;,</span>
+<span class="go">  &quot;decimals_amount_out_after_gas&quot;: 6,</span>
+<span class="go">  &quot;amount_out_after_gas_human&quot;: &quot;2.71775&quot;</span>
+<span class="go">}</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>The model uses the quote block’s base fee plus median priority fee from
+<code class="docutils literal notranslate"><span class="pre">eth_feeHistory</span></code>. <code class="docutils literal notranslate"><span class="pre">--gas-price-gwei</span></code> supplies a rate and implies
+<code class="docutils literal notranslate"><span class="pre">--gas-aware</span></code>. It does not override the signing client’s gas settings.</p></li>
+<li><p>V2 uses 155,000 gas plus 60,000 for a second hop. V3 and v4 add 75,000
+and 90,000 gas respectively to the on-chain quoter’s pool estimates.
+These are heuristics based on Ethereum fork simulations. Wallet state,
+token behavior and deployments can change execution cost. Approvals
+and L2 data fees are excluded.</p></li>
+<li><p>Native and wrapped native output use a one-to-one conversion. For other
+tokens the router uses the best direct quote for 0.01 native currency
+at the same block among the active clients. It rounds gas costs up.
+Missing conversion liquidity fails the lookup. A thin pool may distort
+this estimate. It is not a price oracle.</p></li>
+</ul>
+</section>
+<section id="benchmarking-against-uniswap">
+<h3>Benchmarking against Uniswap<a class="headerlink" href="#benchmarking-against-uniswap" title="Link to this heading">#</a></h3>
+<p>Set <code class="docutils literal notranslate"><span class="pre">PROVIDER</span></code> to an RPC URL after installing the checkout. The default
+benchmark compares serial, batched and gas-aware routing at a single block
+per case. It needs no Uniswap API key or wallet. Use Ethereum, Arbitrum,
+Base, Optimism or Unichain. Pass <code class="docutils literal notranslate"><span class="pre">--block</span></code> to pick a historical block.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>scripts/benchmark_routing.py<span class="w"> </span>--case<span class="w"> </span>ETH<span class="w"> </span>USDC<span class="w"> </span><span class="m">0</span>.01<span class="w"> </span>--repeat<span class="w"> </span><span class="m">3</span>
+</pre></div>
+</div>
+<p>For a reproducible comparison against Uniswap’s
+<a class="reference external" href="https://trade-api.gateway.uniswap.org/v1/api.json">published quote</a>
+(<code class="docutils literal notranslate"><span class="pre">QuoteSuccess200</span></code>), use an Ethereum archive RPC. The script replays
+0.00002516 WBTC to ETH at block 22483653 against a bundled reference.
+It reports the reference source and omits API latency for this replay.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>scripts/benchmark_routing.py<span class="w"> </span>--replay
+</pre></div>
+</div>
+<p>Optionally request fresh
+<a class="reference external" href="https://developers.uniswap.org/docs/api-reference/aggregator_quote">Uniswap quotes</a>
+with <code class="docutils literal notranslate"><span class="pre">--live-api</span></code> and <code class="docutils literal notranslate"><span class="pre">UNISWAP_API_KEY</span></code> in the environment. This mode
+requests BEST_PRICE for exact input on v2/v3/v4 without hooks using a
+placeholder swapper. Local routes use the block returned by the API.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>scripts/benchmark_routing.py<span class="w"> </span>--live-api<span class="w"> </span>--case<span class="w"> </span>USDC<span class="w"> </span>ETH<span class="w"> </span><span class="m">100</span>
+</pre></div>
+</div>
+<p>Each JSON line records one case. Serial and batched gross quotes must agree.
+Compare <code class="docutils literal notranslate"><span class="pre">ms</span></code> (elapsed milliseconds), <code class="docutils literal notranslate"><span class="pre">requests</span></code> (provider dispatches),
+<code class="docutils literal notranslate"><span class="pre">rpc_calls</span></code> (individual RPC operations), paths and gas. Timing excludes
+initial case setup. Repetitions alternate the order of local modes.</p>
+<p>For API comparisons, <code class="docutils literal notranslate"><span class="pre">gross_delta</span></code> and <code class="docutils literal notranslate"><span class="pre">gas_aware_gross_delta</span></code> subtract
+the API’s gross output from each local winner’s gross output in base units.
+<code class="docutils literal notranslate"><span class="pre">net_delta</span></code> compares the gas-aware route with the API after subtracting
+each side’s own gas estimate. It is null if the API omits <code class="docutils literal notranslate"><span class="pre">gasFeeQuote</span></code>.
+Different gas models can produce a difference even on identical routes.
+The API can also search additional paths and split orders.</p>
+</section>
 <section id="migrating-from-0-9-2">
 <h3>Migrating from 0.9.2<a class="headerlink" href="#migrating-from-0-9-2" title="Link to this heading">#</a></h3>
 <p>The output of <code class="docutils literal notranslate"><span class="pre">price</span></code> is still a number. The pool behind it can change.
@@ -737,6 +838,24 @@ Use –json to inspect the chosen path and fee tiers.</p>
 </div>
 <p class="rubric">Options</p>
 <dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-price-gas-aware">
+<span class="sig-name descname"><span class="pre">--gas-aware</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-price-gas-aware" title="Link to this definition">#</a></dt>
+<dd><p>Rank by estimated output after execution gas. The quoted output stays gross.</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-price-gas-price-gwei">
+<span class="sig-name descname"><span class="pre">--gas-price-gwei</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;GWEI&gt;</span></span><a class="headerlink" href="#cmdoption-unipy-price-gas-price-gwei" title="Link to this definition">#</a></dt>
+<dd><p>Rank with this price instead of block fee history. Does not set transaction fees.</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-price-no-batch">
+<span class="sig-name descname"><span class="pre">--no-batch</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-price-no-batch" title="Link to this definition">#</a></dt>
+<dd><p>Send individual RPC requests.</p>
+</dd></dl>
+
+<dl class="std option">
 <dt class="sig sig-object std" id="cmdoption-unipy-price-base-units">
 <span class="sig-name descname"><span class="pre">--base-units</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-price-base-units" title="Link to this definition">#</a></dt>
 <dd><p>Read positional AMOUNT as integer base units.</p>
@@ -811,6 +930,24 @@ Use –json to inspect the chosen path and fee tiers.</p>
 <dd><p>Pin a custom v4 pool with –version 4 and –fee.</p>
 </dd></dl>
 
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-quote-gas-aware">
+<span class="sig-name descname"><span class="pre">--gas-aware</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-quote-gas-aware" title="Link to this definition">#</a></dt>
+<dd><p>Rank by estimated output after execution gas. The quoted output stays gross.</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-quote-gas-price-gwei">
+<span class="sig-name descname"><span class="pre">--gas-price-gwei</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;GWEI&gt;</span></span><a class="headerlink" href="#cmdoption-unipy-quote-gas-price-gwei" title="Link to this definition">#</a></dt>
+<dd><p>Rank with this price instead of block fee history. Does not set transaction fees.</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-quote-no-batch">
+<span class="sig-name descname"><span class="pre">--no-batch</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-quote-no-batch" title="Link to this definition">#</a></dt>
+<dd><p>Send individual RPC requests.</p>
+</dd></dl>
+
 <p class="rubric">Arguments</p>
 <dl class="std option">
 <dt class="sig sig-object std" id="cmdoption-unipy-quote-arg-TOKEN_IN">
@@ -861,6 +998,24 @@ Use –json to inspect the chosen path and fee tiers.</p>
 <dt class="sig sig-object std" id="cmdoption-unipy-swap-tick-spacing">
 <span class="sig-name descname"><span class="pre">--tick-spacing</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;tick_spacing&gt;</span></span><a class="headerlink" href="#cmdoption-unipy-swap-tick-spacing" title="Link to this definition">#</a></dt>
 <dd><p>Pin a custom v4 pool with –version 4 and –fee.</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-swap-gas-aware">
+<span class="sig-name descname"><span class="pre">--gas-aware</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-swap-gas-aware" title="Link to this definition">#</a></dt>
+<dd><p>Rank by estimated output after execution gas. The quoted output stays gross.</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-swap-gas-price-gwei">
+<span class="sig-name descname"><span class="pre">--gas-price-gwei</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;GWEI&gt;</span></span><a class="headerlink" href="#cmdoption-unipy-swap-gas-price-gwei" title="Link to this definition">#</a></dt>
+<dd><p>Rank with this price instead of block fee history. Does not set transaction fees.</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-swap-no-batch">
+<span class="sig-name descname"><span class="pre">--no-batch</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-swap-no-batch" title="Link to this definition">#</a></dt>
+<dd><p>Send individual RPC requests.</p>
 </dd></dl>
 
 <dl class="std option">
@@ -992,6 +1147,8 @@ Use –json to inspect the chosen path and fee tiers.</p>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#find-a-price">Find a price</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#ranking-routes-after-gas">Ranking routes after gas</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#benchmarking-against-uniswap">Benchmarking against Uniswap</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#migrating-from-0-9-2">Migrating from 0.9.2</a></li>
 </ul>
 </li>
