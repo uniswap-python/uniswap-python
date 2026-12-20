@@ -3,13 +3,12 @@
 # Requires a dedicated Sepolia wallet with ETH for 0.001 ETH input plus gas.
 set -euo pipefail
 
-SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-AGENT=(python3 "$SKILL_DIR/scripts/uniswap_agent.py" --json --version 2)
+CLI=(unipy --json --version 2)
 export PROVIDER="${SEPOLIA_RPC:-https://ethereum-sepolia-rpc.publicnode.com}"
-QTY=1000000000000000
+QTY=0.001
 
 # Refuse another chain even if it is accepted by the general-purpose wrapper.
-status=$("${AGENT[@]}" status)
+status=$("${CLI[@]}" status)
 python3 - "$status" <<'PYTHON'
 import json
 import sys
@@ -22,8 +21,9 @@ PYTHON
 
 # Native ETH uses the router's WETH address, with no ERC-20 approval needed.
 echo "== Sepolia v2: quote and dry-run 0.001 ETH -> USDC =="
-"${AGENT[@]}" quote ETH USDC "$QTY"
-"${AGENT[@]}" swap ETH USDC "$QTY"
+"${CLI[@]}" quote ETH USDC "$QTY"
+preview=$("${CLI[@]}" swap ETH USDC "$QTY")
+printf '%s\n' "$preview"
 
 if [ "${DEMO_BROADCAST:-0}" != "1" ]; then
     echo "Dry-run complete. Set DEMO_BROADCAST=1 with a funded Sepolia wallet to send."
@@ -33,8 +33,9 @@ fi
 : "${UNISWAP_AGENT_ADDRESS:?Set the dedicated Sepolia wallet address}"
 : "${UNISWAP_AGENT_PRIVATE_KEY:?Set its private key securely in the environment}"
 echo "== USDC balance before =="
-"${AGENT[@]}" balance USDC
-swap=$("${AGENT[@]}" swap ETH USDC "$QTY" --broadcast)
+"${CLI[@]}" balance USDC
+preview_id=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["preview_id"])' <<< "$preview")
+swap=$("${CLI[@]}" swap ETH USDC "$QTY" --broadcast --confirm "$preview_id")
 printf '%s\n' "$swap"
 
 # A submitted hash alone is not a successful transaction. Never resend on timeout:
@@ -60,4 +61,4 @@ if receipt["status"] != 1:
 PYTHON
 
 echo "== USDC balance after =="
-"${AGENT[@]}" balance USDC
+"${CLI[@]}" balance USDC

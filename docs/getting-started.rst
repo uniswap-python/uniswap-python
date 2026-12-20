@@ -32,8 +32,8 @@ You can install the latest release from PyPI, or install the latest commit direc
     cd uniswap-python
     poetry install
 
-To connect an agent, follow the :doc:`agent-skill` guide.
-The skill scripts live in the repository and are separate from the PyPI wheel.
+The package installs the :doc:`unipy command line <cli>`. The
+:doc:`agent-skill` guide shows how agents use it with ``--json``.
 
 
 Initializing the Uniswap class

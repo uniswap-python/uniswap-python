@@ -1,18 +1,25 @@
-"""Offline tests for the agent CLI's safety gates and argument surface."""
+"""Offline tests for unipy's safety gates and argument surface."""
 
-import importlib.util
 import json
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from click.testing import CliRunner
+
+from uniswap import cli
+from uniswap import cli_trading as agent
 
 _SCRIPT = Path(__file__).parent.parent / "scripts" / "uniswap_agent.py"
-_spec = importlib.util.spec_from_file_location("uniswap_agent", _SCRIPT)
-agent = importlib.util.module_from_spec(_spec)
-sys.modules["uniswap_agent"] = agent
-_spec.loader.exec_module(agent)
+
+
+def run_json(monkeypatch, cfg, args, expected=0):
+    monkeypatch.setattr(agent.Config, "from_env", lambda: cfg)
+    monkeypatch.delenv("UNISWAP_VERSION", raising=False)
+    result = CliRunner().invoke(cli.main, ["--json", *args])
+    assert result.exit_code == expected, result.output
+    return json.loads(result.output)
 
 
 class TestBroadcastChainGate:
@@ -41,7 +48,7 @@ class TestBroadcastChainGate:
 
 class TestVersionGate:
     def test_v3_on_sepolia_refused_deterministically(self):
-        with pytest.raises(agent.SafetyError, match="mainnet-hardcoded"):
+        with pytest.raises(agent.SafetyError, match="v3 trades are disabled"):
             agent.check_version_supported(3, 11155111)
 
     def test_v3_on_mainnet_ok(self):
@@ -106,16 +113,16 @@ class TestBroadcastGate:
 class TestTokenResolution:
     def test_address_passthrough(self):
         addr = "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"
-        assert agent.resolve_token(addr, 11155111) == addr
+        assert agent.resolve_token(addr, "sepolia") == addr
 
     def test_sepolia_symbols(self):
-        assert agent.resolve_token("weth", 11155111).startswith("0x")
-        assert agent.resolve_token("USDC", 11155111).startswith("0x")
-        assert agent.resolve_token("ETH", 11155111) == agent.ETH
+        assert agent.resolve_token("weth", "sepolia").startswith("0x")
+        assert agent.resolve_token("USDC", "sepolia").startswith("0x")
+        assert agent.resolve_token("ETH", "sepolia") == agent.ETH
 
     def test_unknown_symbol_refused(self):
         with pytest.raises(agent.SafetyError, match="unknown token symbol"):
-            agent.resolve_token("DOGE", 11155111)
+            agent.resolve_token("DOGE", "sepolia")
 
 
 class TestCLI:
@@ -135,27 +142,55 @@ class TestCLI:
             monkeypatch.delenv("UNISWAP_AGENT_ADDRESS", raising=False)
         else:
             monkeypatch.setenv("UNISWAP_AGENT_ADDRESS", address)
-        assert agent.main(["balance", "ETH"]) == 2
+        assert CliRunner().invoke(cli.main, ["balance", "ETH"]).exit_code == 2
 
-    def test_parser_covers_all_commands(self):
-        parser = agent.build_parser()
-        for command in agent.COMMANDS:
-            args = parser.parse_args(
-                [command] + (["ETH"] if command in ("balance", "approve") else [])
-                if command != "quote" and command != "swap"
-                else [command, "WETH", "USDC", "1000"]
-            )
-            assert args.command == command
+    @pytest.mark.parametrize(
+        "command",
+        ["price", "token", "tokendb", "quote", "balance", "status", "swap", "approve"],
+    )
+    def test_help_needs_no_provider(self, monkeypatch, command):
+        monkeypatch.delenv("PROVIDER", raising=False)
+        monkeypatch.delenv("UNISWAP_AGENT_RPC", raising=False)
+        result = CliRunner().invoke(cli.main, [command, "--help"])
+        assert result.exit_code == 0
+        assert command in result.output
 
     def test_missing_provider_is_safety_error(self, monkeypatch):
         monkeypatch.delenv("PROVIDER", raising=False)
         monkeypatch.delenv("UNISWAP_AGENT_RPC", raising=False)
-        assert agent.main(["--json", "status"]) == 2
+        assert CliRunner().invoke(cli.main, ["--json", "status"]).exit_code == 2
+
+    @pytest.mark.parametrize("command", ["quote", "swap"])
+    def test_legacy_script_keeps_integer_base_units(self, monkeypatch, command):
+        import runpy
+        from unittest.mock import Mock
+
+        client = Mock()
+        client.w3.eth.chain_id = 1
+        client.w3.eth.block_number = 123
+        client.get_weth_address.return_value = "0x" + "11" * 20
+        client.get_price_input.return_value = 10
+        monkeypatch.setenv("PROVIDER", "offline")
+        monkeypatch.setenv("UNISWAP_VERSION", "4")
+        monkeypatch.setattr(agent, "_connect", lambda *a: client)
+        monkeypatch.setattr(agent, "_token_decimals", lambda *_: 18)
+        monkeypatch.setattr(
+            sys, "argv", [str(_SCRIPT), "--json", command, "ETH", "USDC", "1"]
+        )
+        with pytest.raises(SystemExit) as exc:
+            runpy.run_path(str(_SCRIPT), run_name="__main__")
+        assert exc.value.code == 0
+        assert client.get_price_input.call_args.kwargs["qty"] == 1
 
     def test_broadcast_without_key_exits_2(self, monkeypatch):
         monkeypatch.setenv("PROVIDER", "http://localhost:1")
         monkeypatch.delenv("UNISWAP_AGENT_PRIVATE_KEY", raising=False)
-        assert agent.main(["swap", "WETH", "USDC", "1000", "--broadcast"]) == 2
+        assert (
+            CliRunner()
+            .invoke(cli.main, ["swap", "WETH", "USDC", "1000", "--broadcast"])
+            .exit_code
+            == 2
+        )
 
     @pytest.mark.parametrize(
         "flags,reason",
@@ -164,25 +199,30 @@ class TestCLI:
             (["--slippage", "0.06"], "slippage"),
         ],
     )
-    def test_swap_refusal_json(self, flags, reason):
+    @pytest.mark.parametrize("entry", [["-m", "uniswap"], [str(_SCRIPT)]])
+    def test_swap_refusal_json(self, flags, reason, entry):
         """A caller can distinguish a policy refusal from a retryable RPC error."""
         result = subprocess.run(
             [
                 sys.executable,
-                str(_SCRIPT),
+                *entry,
                 "--json",
                 "--version",
                 "4",
                 "swap",
                 "ETH",
                 "USDC",
-                "1000000000000000",
+                "1000000000000000" if entry == [str(_SCRIPT)] else "0.001",
                 *flags,
             ],
-            env={"PROVIDER": "http://127.0.0.1:1"},
+            env={
+                "PROVIDER": "http://127.0.0.1:1",
+                "PYTHONPATH": str(_SCRIPT.parents[3]),
+            },
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=30,
+            check=False,
         )
         assert result.returncode == 2, result.stderr
         assert result.stdout == ""
@@ -209,7 +249,23 @@ class TestTransactionResults:
         client = object.__new__(Uniswap4)
         client.max_slippage = 0.01
         client.net_name = "sepolia"
-        client.w3 = SimpleNamespace(eth=SimpleNamespace(chain_id=11155111))
+        cfg = self.config()
+        cfg.address = "0x" + "11" * 20
+        client.net_id = 11155111
+        client.w3 = SimpleNamespace(
+            eth=SimpleNamespace(
+                chain_id=11155111,
+                block_number=123,
+                account=SimpleNamespace(
+                    from_key=lambda _: SimpleNamespace(address=cfg.address)
+                ),
+                get_block=lambda _: {
+                    "timestamp": int(agent.time.time()),
+                    "baseFeePerGas": 5_000_000_000,
+                },
+                max_priority_fee=1_000_000_000,
+            )
+        )
         client.get_price_input = lambda *a, **k: quote
         client._get_tx_params = lambda **k: {}
         client.router = SimpleNamespace(
@@ -225,12 +281,17 @@ class TestTransactionResults:
 
         client._build_and_send_tx = capture
         monkeypatch.setattr(agent, "_connect", lambda *a: client)
-        args = agent.build_parser().parse_args(
-            ["--version", "4", "swap", "ETH", "USDC", "1000", "--broadcast"]
+        args = ["--version", "4", "swap", "ETH", "USDC", "0.001", "--fee", "0.3%"]
+        preview = run_json(monkeypatch, cfg, args)
+        assert not encoded
+        result = run_json(
+            monkeypatch, cfg, [*args, "--broadcast", "--confirm", preview["preview_id"]]
         )
-        result = agent.cmd_swap(self.config(), args)
+        assert result["min_out"] == preview["min_out"]
         _, params = decode(["bytes", "bytes[]"], encoded[0])
         swap = decode(v4_actions_abis["SWAP_EXACT_IN_SINGLE"], params[0])[0]
+        assert swap[0][2] == 3000
+        assert swap[2] == result["qty_in"] == 10**15
         assert swap[3] == result["min_out"] == quote * 99 // 100
 
     @pytest.mark.parametrize("version", [2, 3])
@@ -248,21 +309,20 @@ class TestTransactionResults:
         monkeypatch.setattr(agent, "_connect", lambda *a: client)
         cfg = self.config()
         cfg.allow_mainnet = True
-        args = agent.build_parser().parse_args(
-            [
-                "--version",
-                str(version),
-                "approve",
-                "USDC",
-                "--broadcast",
-                "--allow-mainnet",
-            ]
-        )
+        args = [
+            "--version",
+            str(version),
+            "approve",
+            "USDC",
+            "--broadcast",
+            "--allow-mainnet",
+        ]
         if status == 0:
-            with pytest.raises(RuntimeError, match="reverted"):
-                agent.cmd_approve(cfg, args)
+            error = run_json(monkeypatch, cfg, args, expected=1)
+            assert error["kind"] == "runtime"
+            assert "reverted" in error["error"]
         else:
-            result = agent.cmd_approve(cfg, args)
+            result = run_json(monkeypatch, cfg, args)
             assert result["approved"] is True
             assert result["tx_hash"] == "0x" + "22" * 32
             assert result["status"] == "confirmed"
@@ -277,10 +337,11 @@ class TestTransactionResults:
             approve=lambda token: HexBytes("0x" + "33" * 32),
         )
         monkeypatch.setattr(agent, "_connect", lambda *a: client)
-        args = agent.build_parser().parse_args(
-            ["--version", "4", "approve", "USDC", "--broadcast"]
+        result = run_json(
+            monkeypatch,
+            self.config(),
+            ["--version", "4", "approve", "USDC", "--broadcast"],
         )
-        result = agent.cmd_approve(self.config(), args)
         assert result["status"] == "submitted"
         assert result["tx_hash"] == "0x" + "33" * 32
         assert not result.get("approved")
@@ -296,24 +357,31 @@ class TestTransactionResults:
             approve=forbidden,
         )
         monkeypatch.setattr(agent, "_connect", lambda *a: client)
-        args = agent.build_parser().parse_args(["approve", "USDC", "--broadcast"])
-        with pytest.raises(agent.SafetyError, match="mainnet-hardcoded"):
-            agent.cmd_approve(self.config(), args)
+        error = run_json(
+            monkeypatch, self.config(), ["approve", "USDC", "--broadcast"], expected=2
+        )
+        assert error["kind"] == "safety"
+        assert "v3 trades are disabled" in error["error"]
 
-    def test_v2_minimum_is_labelled_as_quote_estimate(self, monkeypatch):
+    def test_sepolia_v2_plan_uses_quoted_router_and_minimum(self, monkeypatch):
         from types import SimpleNamespace
 
         client = SimpleNamespace(
-            w3=SimpleNamespace(eth=SimpleNamespace(chain_id=11155111)),
+            w3=SimpleNamespace(
+                eth=SimpleNamespace(chain_id=11155111, block_number=123)
+            ),
+            get_weth_address=lambda: "0x" + "11" * 20,
             get_price_input=lambda *a, **k: 10000,
         )
         monkeypatch.setattr(agent, "_connect", lambda *a: client)
-        args = agent.build_parser().parse_args(
-            ["--version", "2", "swap", "ETH", "USDC", "1000"]
+        result = run_json(
+            monkeypatch,
+            self.config(),
+            ["--version", "2", "swap", "ETH", "USDC", "1000"],
         )
-        result = agent.cmd_swap(self.config(), args)
-        assert "min_out" not in result
-        assert result["estimated_min_out"] == 9900
+        assert result["router"] == agent._router_contract_addresses_v2["sepolia"]
+        assert result["min_out"] == 9900
+        assert result["fees"] == [3000]
 
 
 @pytest.mark.parametrize(
@@ -376,8 +444,7 @@ def test_v4_demo_balance_uses_v4_and_raw_base_units(monkeypatch):
     monkeypatch.setattr(agent, "_connect", connect)
     monkeypatch.setattr(agent, "_token_decimals", lambda *a: 6)
     cfg = agent.Config("http://unused", wallet, None, False, 0.05)
-    args = agent.build_parser().parse_args(["--version", "4", "balance", token])
-    result = agent.cmd_balance(cfg, args)
+    result = run_json(monkeypatch, cfg, ["--version", "4", "balance", token])
     assert versions == [4]
     assert seen == [Web3.to_checksum_address(token), Web3.to_checksum_address(wallet)]
     assert result["balance"] == 39891349

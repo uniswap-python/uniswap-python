@@ -34,7 +34,7 @@ Reference
 Tools
 -----
 
-* Use ``unipy`` to check prices and token metadata from the :doc:`command line <cli>`.
+* Use ``unipy`` to check prices, inspect tokens and preview swaps from the :doc:`command line <cli>`.
 * Use the :doc:`agent-skill` to preview a swap on Sepolia without a wallet
   and read the JSON output.
 

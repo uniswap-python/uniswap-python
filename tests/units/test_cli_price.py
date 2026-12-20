@@ -14,6 +14,11 @@ from uniswap.uniswap4 import Uniswap4
 DECIMALS = {tokens_mainnet["USDC"]: 6, tokens_mainnet["WBTC"]: 8}
 
 
+@pytest.fixture(autouse=True)
+def offline_provider(monkeypatch):
+    monkeypatch.setenv("PROVIDER", "offline")
+
+
 def _get_token(address):
     return NS(decimals=18 if address == ETH_ADDRESS else DECIMALS[address])
 
@@ -31,6 +36,8 @@ def test_price_normalizes_by_output_token_decimals(
 ):
     uni = Mock()
     uni.netname = "mainnet"
+    uni.w3.eth.block_number = 123
+    uni.get_weth_address.return_value = tokens_mainnet["WETH"]
     uni.get_token.side_effect = _get_token
     uni.get_price_input.return_value = raw_price
     monkeypatch.setattr(cli, "Uniswap", lambda *a, **k: uni)
@@ -54,6 +61,7 @@ def test_price_v4_uses_fee_and_standard_tick_spacing(monkeypatch, fee, tick_spac
         def __init__(self, address, *a, **k):
             self.w3 = Mock()
             self.w3.eth.chain_id = 1
+            self.w3.eth.block_number = 123
 
         def get_token(self, address, abi_name="erc20"):
             return _get_token(address)
@@ -86,18 +94,29 @@ def test_price_v4_uses_fee_and_standard_tick_spacing(monkeypatch, fee, tick_spac
 
     assert result.exit_code == 0, result.exception
     assert float(result.stdout) == pytest.approx(3000.0)
-    assert calls == dict(
-        token0=ETH_ADDRESS,
-        token1=tokens_mainnet["USDC"],
-        qty=10**18,
-        fee=int(fee),
-        tick_spacing=tick_spacing,
+    assert calls == {
+        "token0": ETH_ADDRESS,
+        "token1": tokens_mainnet["USDC"],
+        "qty": 10**18,
+        "fee": int(fee),
+        "tick_spacing": tick_spacing,
+    }
+
+
+@pytest.mark.parametrize("version", ["1", "2"])
+def test_price_rejects_impossible_fee_before_rpc(version):
+    result = CliRunner().invoke(
+        cli.main, ["--version", version, "price", "ETH", "USDC", "--fee", "0.05%"]
     )
+    assert result.exit_code == 2
+    assert "only supports a 0.3% fee" in result.output
 
 
 def test_price_fee_option_reaches_v3(monkeypatch):
     uni = Mock()
     uni.netname = "mainnet"
+    uni.w3.eth.block_number = 123
+    uni.get_weth_address.return_value = tokens_mainnet["WETH"]
     uni.version = 3
     uni.get_token.side_effect = _get_token
     uni.get_price_input.return_value = 10**6
@@ -114,6 +133,8 @@ def test_price_fee_option_reaches_v3(monkeypatch):
 def test_price_explicit_quantity_is_an_int(monkeypatch):
     uni = Mock()
     uni.netname = "mainnet"
+    uni.w3.eth.block_number = 123
+    uni.get_weth_address.return_value = tokens_mainnet["WETH"]
     uni.version = 3
     uni.get_token.side_effect = _get_token
     uni.get_price_input.return_value = 6000 * 10**6

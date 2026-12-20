@@ -17,7 +17,7 @@ from web3 import Web3
 from web3.middleware import ExtraDataToPOAMiddleware
 from web3.types import Nonce, RPCEndpoint
 
-from uniswap import Uniswap, Uniswap4
+from uniswap import Uniswap, Uniswap4, find_route
 from uniswap.constants import (
     ZERO_HOOK,
     _netid_to_name,
@@ -266,36 +266,39 @@ def anvil() -> Generator[AnvilInstance, None, None]:
 @pytest.mark.skipif(
     current_network not in {"mainnet", "arbitrum"}, reason="CI ETH/USDC forks"
 )
-def test_agent_v4_quote_and_dry_run(anvil: AnvilInstance, web3: Web3):
-    """Run the skill as a subprocess against the same fork for both commands."""
+def test_unipy_v4_quote_and_dry_run(anvil: AnvilInstance, web3: Web3):
+    """Run unipy as a subprocess against the same fork for both commands."""
     root = Path(__file__).resolve().parents[1]
-    script = root / "skills/uniswap-trading/scripts/uniswap_agent.py"
-    # The skill has mainnet aliases. Other networks take explicit addresses.
+    script = Path(sys.executable).with_name("unipy")
+    # Exercise both token symbols and explicit addresses.
     token_out = "USDC" if current_network == "mainnet" else USDC_ADDRESS
     token_in = "ETH" if current_network == "mainnet" else ETH_ADDRESS
 
-    def run(command: str):
-        result = subprocess.run(
-            [
-                sys.executable,
-                str(script),
-                "--json",
+    def run(command: str, *, raw: bool = False, auto: bool = False):
+        args = [command, token_in, token_out, "0.001"]
+        if command != "price" and not auto:
+            amount = [str(ONE_ETH // 1000), "--base-units"] if raw else ["0.001"]
+            fee = str(ETH_USDC_FEE) if raw else f"{Decimal(ETH_USDC_FEE) / 10000}%"
+            args = [
                 "--version",
                 "4",
                 command,
                 token_in,
                 token_out,
-                str(ONE_ETH // 1000),
+                *amount,
                 "--fee",
-                str(ETH_USDC_FEE),
+                fee,
                 "--tick-spacing",
                 str(ETH_USDC_TICK_SPACING),
-            ],
+            ]
+        result = subprocess.run(
+            [sys.executable, str(script), "--json", *args],
             # Exercise this checkout without inheriting a wallet or public provider.
             env={"PROVIDER": anvil.provider, "PYTHONPATH": str(root)},
             capture_output=True,
             text=True,
             timeout=90,
+            check=False,
         )
         assert result.returncode == 0, result.stderr
         return json.loads(result.stdout)
@@ -303,7 +306,28 @@ def test_agent_v4_quote_and_dry_run(anvil: AnvilInstance, web3: Web3):
     block = web3.eth.block_number
     quote = run("quote")
     plan = run("swap")
-    assert web3.eth.block_number == block
+    assert quote == run("quote", raw=True)
+    assert plan == run("swap", raw=True)
+    best = run("price")
+    auto_quote = run("quote", auto=True)
+    auto_plan = run("swap", auto=True)
+    for field in (
+        "version",
+        "route",
+        "fees",
+        "block_number",
+        "qty_in",
+        "tick_spacings",
+    ):
+        assert auto_quote.get(field) == best.get(field) == auto_plan.get(field)
+    assert auto_quote["amount_out"] == best["amount_out"] == auto_plan["quoted_out"]
+    assert auto_plan["min_out"] == best["amount_out"] * 99 // 100
+    assert auto_plan["broadcast"] is False and auto_plan["preview_id"]
+    assert best["block_number"] == web3.eth.block_number == block
+    assert best["qty_in"] == quote["qty_in"]
+    assert best["amount_out"] >= quote["amount_out"]
+    assert best["version"] in (2, 3, 4)
+    assert len(best["route"]) == len(best["fees"]) + 1
     for result in (quote, plan):
         assert result["chain_id"] == web3.eth.chain_id
         assert result["version"] == 4
@@ -318,6 +342,37 @@ def test_agent_v4_quote_and_dry_run(anvil: AnvilInstance, web3: Web3):
     assert plan["min_out"] == quote["amount_out"] * 99 // 100
     assert Decimal(plan["min_out_human"]) * ONE_USDC == plan["min_out"]
     assert plan["broadcast"] is False
+
+
+@pytest.mark.skipif(
+    current_network not in {"mainnet", "arbitrum"}, reason="CI ETH/USDC forks"
+)
+def test_selected_route_simulates_on_universal_router(
+    anvil: AnvilInstance, web3: Web3, monkeypatch
+):
+    """Run the actual Universal Router calldata as eth_call, never sign or mine."""
+    client = Uniswap4(anvil.eth_address, web3=web3)
+    initial = web3.eth.default_block
+    block = web3.eth.block_number
+    qty = ONE_ETH // 1000
+    calls = []
+
+    def simulate(function, params, **kwargs):
+        assert params["value"] == qty
+        function.call({"from": params["from"], "value": params["value"]})
+        calls.append(function.fn_name)
+
+    monkeypatch.setattr(client, "_build_and_send_tx", simulate)
+    # Ethereum has liquid test pairs for all three router command types.
+    versions = (None, 2, 3, 4) if current_network == "mainnet" else (None,)
+    for version in versions:
+        quote = find_route(web3, ETH_ADDRESS, USDC_ADDRESS, qty, version=version)
+        assert quote.amount_out > 0 and quote.block_number == block
+        assert version is None or quote.version == version
+        assert web3.eth.default_block == initial
+        client.make_swap_input(**quote.swap_kwargs(client))
+    assert calls == ["execute"] * len(versions)
+    assert web3.eth.block_number == block
 
 
 @contextmanager
