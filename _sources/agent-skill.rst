@@ -2,14 +2,14 @@ AI agent skill
 ==============
 
 The `uniswap-trading skill <https://github.com/uniswap-python/uniswap-python/blob/master/skills/uniswap-trading/README.md>`_
-lets an agent get quotes, check balances and preview swaps. Try a dry run
+teaches agents to use :doc:`unipy <cli>` to get quotes, check balances and preview swaps. Try a dry run
 on Ethereum Sepolia first. You only need Python 3.12 or later, Git, Bash
 and network access. No wallet or private key is required.
 
 Try a swap preview
 ------------------
 
-The skill scripts ship in the repository, separately from the PyPI wheel.
+The repository includes two demo scripts that call ``unipy --json``.
 In a Bash shell, clone the repository and install the library in a virtual
 environment. If you already have a checkout, start in its root directory
 and skip the first two commands.
@@ -25,8 +25,8 @@ and skip the first two commands.
 
 The demo checks Sepolia's chain ID (11155111), quotes 0.001 testnet ETH
 in USDC and prints a swap plan. Look for ``"broadcast": false`` in the
-plan. A warning about the missing ``PositionDescriptor`` on Sepolia is
-expected. The demo does not need that contract.
+plan. The demo does not need the ``PositionDescriptor`` contract missing
+on Sepolia.
 
 To try the same trade through v2, run this from the same directory.
 
@@ -37,33 +37,12 @@ To try the same trade through v2, run this from the same directory.
 Connect an agent
 ----------------
 
-If your agent supports ``SKILL.md``, copy or symlink the entire
-``skills/uniswap-trading`` directory into its skills directory. Keep
-``SKILL.md`` and the ``scripts/`` directory together.
+Make sure the agent can run ``unipy --help`` in its environment. If it
+supports ``SKILL.md``, copy or symlink ``skills/uniswap-trading`` into its
+skills directory. Any agent that can run commands and read JSON can
+also use ``unipy --json`` directly.
 
-Agents can also run the CLI directly with ``--json``. Read the result
-from standard output on success or the error from standard error on
-failure.
-
-JSON examples
--------------
-
-From the repository root, activate the Python environment where you
-installed the library and select a Sepolia RPC endpoint.
-
-.. code-block:: bash
-
-   export PROVIDER=https://ethereum-sepolia-rpc.publicnode.com
-
-The first command quotes 0.001 ETH (10¹⁵ wei) in USDC. The second previews
-the swap and calculates the minimum output after slippage. These examples
-run the agent CLI with a fixed sample quote during the docs build. Live
-quotes will vary.
-
-.. literalinclude:: _build/agent.txt
-   :language: console
-
-The CLI requires ``--broadcast`` to sign and send a transaction.
-See the `skill instructions <https://github.com/uniswap-python/uniswap-python/blob/master/skills/uniswap-trading/SKILL.md>`_
-for the command reference, network restrictions and additional mainnet
-safeguards.
+See :doc:`cli` for the generated Sepolia quote and swap preview, including
+the exact JSON fields and exit codes. The
+`skill instructions <https://github.com/uniswap-python/uniswap-python/blob/master/skills/uniswap-trading/SKILL.md>`_
+cover authorization, network restrictions and how to check receipts.

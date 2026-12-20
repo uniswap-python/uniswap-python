@@ -360,6 +360,14 @@
             </div>
             <nav aria-label="Page">
                 <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#route-selection">Route selection</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#uniswap.find_route"><code class="docutils literal notranslate"><span class="pre">find_route()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#uniswap.RouteQuote"><code class="docutils literal notranslate"><span class="pre">RouteQuote</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#uniswap.RouteQuote.swap_kwargs"><code class="docutils literal notranslate"><span class="pre">RouteQuote.swap_kwargs()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#uniswap-class">Uniswap class</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#uniswap.Uniswap"><code class="docutils literal notranslate"><span class="pre">Uniswap</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#uniswap.Uniswap.get_price_input"><code class="docutils literal notranslate"><span class="pre">Uniswap.get_price_input()</span></code></a></li>
@@ -807,6 +815,32 @@
                   
   <section id="module-uniswap">
 <span id="api-reference"></span><h1>API Reference<a class="headerlink" href="#module-uniswap" title="Link to this heading">#</a></h1>
+<section id="route-selection">
+<h2>Route selection<a class="headerlink" href="#route-selection" title="Link to this heading">#</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="uniswap.find_route">
+<span class="sig-prename descclassname"><span class="pre">uniswap.</span></span><span class="sig-name descname"><span class="pre">find_route</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">web3</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Web3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">input_token</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">output_token</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">qty</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">version</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fee</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#uniswap.RouteQuote" title="uniswap.price_routes.RouteQuote"><span class="pre">RouteQuote</span></a></span></span><a class="headerlink" href="#uniswap.find_route" title="Link to this definition">#</a></dt>
+<dd><p>Compare v2-v4 exact-input quotes at one block without sending a transaction.</p>
+<p>Supply addresses and a positive integer in input base units. Set version to
+restrict the search to one protocol, or fee in millionths for a direct pool.
+The highest output among the paths checked wins, before gas costs.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="uniswap.RouteQuote">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">uniswap.</span></span><span class="sig-name descname"><span class="pre">RouteQuote</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">version</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">ChecksumAddress</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fees</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">amount_out</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chain_id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">block_number</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">input_token</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ChecksumAddress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">output_token</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ChecksumAddress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">amount_in</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tick_spacing</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#uniswap.RouteQuote" title="Link to this definition">#</a></dt>
+<dd><p>A fixed exact-input quote. The path uses pool currencies, including WETH.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="uniswap.RouteQuote.swap_kwargs">
+<span class="sig-name descname"><span class="pre">swap_kwargs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">client</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#uniswap.Uniswap4" title="uniswap.uniswap4.Uniswap4"><span class="pre">Uniswap4</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">SwapParameters</span></span></span><a class="headerlink" href="#uniswap.RouteQuote.swap_kwargs" title="Link to this definition">#</a></dt>
+<dd><p>Prepare make_swap_input arguments without signing, sending or requoting.</p>
+<p>The client applies its max_slippage to the quoted output. Refresh stale
+quotes explicitly and check allowances before submitting a swap.</p>
+</dd></dl>
+
+</dd></dl>
+
+</section>
 <section id="uniswap-class">
 <h2>Uniswap class<a class="headerlink" href="#uniswap-class" title="Link to this heading">#</a></h2>
 <dl class="py class">
@@ -5007,6 +5041,14 @@ are always 0, and <code class="docutils literal notranslate"><span class="pre">t
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#route-selection">Route selection</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#uniswap.find_route"><code class="docutils literal notranslate"><span class="pre">find_route()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#uniswap.RouteQuote"><code class="docutils literal notranslate"><span class="pre">RouteQuote</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#uniswap.RouteQuote.swap_kwargs"><code class="docutils literal notranslate"><span class="pre">RouteQuote.swap_kwargs()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#uniswap-class">Uniswap class</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#uniswap.Uniswap"><code class="docutils literal notranslate"><span class="pre">Uniswap</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#uniswap.Uniswap.get_price_input"><code class="docutils literal notranslate"><span class="pre">Uniswap.get_price_input()</span></code></a></li>

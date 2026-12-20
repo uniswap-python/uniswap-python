@@ -376,7 +376,11 @@
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#liquidity-management-v3">Liquidity management (v3)</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#uniswap-v4-client-with-universalrouter">Uniswap v4 client with UniversalRouter</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#uniswap-v4-client-with-universalrouter">Uniswap v4 client with UniversalRouter</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#automatic-route-selection">Automatic route selection</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#explicit-routes">Explicit routes</a></li>
+</ul>
+</li>
 </ul>
             </nav>
         </div>
@@ -413,7 +417,12 @@ v2 or v3 pools, see <a class="reference internal" href="#universal-router-routes
 <li><p><a class="reference internal" href="#liquidity-management-v3" id="id12">Liquidity management (v3)</a></p></li>
 </ul>
 </li>
-<li><p><a class="reference internal" href="#uniswap-v4-client-with-universalrouter" id="id13">Uniswap v4 client with UniversalRouter</a></p></li>
+<li><p><a class="reference internal" href="#uniswap-v4-client-with-universalrouter" id="id13">Uniswap v4 client with UniversalRouter</a></p>
+<ul>
+<li><p><a class="reference internal" href="#automatic-route-selection" id="id14">Automatic route selection</a></p></li>
+<li><p><a class="reference internal" href="#explicit-routes" id="id15">Explicit routes</a></p></li>
+</ul>
+</li>
 </ul>
 </nav>
 <section id="uniswap-v2">
@@ -579,6 +588,41 @@ and a swap through both pools in one transaction.</p>
 </section>
 <section id="uniswap-v4-client-with-universalrouter">
 <span id="universal-router-routes"></span><h2><a class="toc-backref" href="#id13" role="doc-backlink">Uniswap v4 client with UniversalRouter</a><a class="headerlink" href="#uniswap-v4-client-with-universalrouter" title="Link to this heading">#</a></h2>
+<section id="automatic-route-selection">
+<h3><a class="toc-backref" href="#id14" role="doc-backlink">Automatic route selection</a><a class="headerlink" href="#automatic-route-selection" title="Link to this heading">#</a></h3>
+<p>Use <a class="reference internal" href="api.html#uniswap.find_route" title="uniswap.find_route"><code class="xref py py-func docutils literal notranslate"><span class="pre">find_route()</span></code></a> to compare exact-input quotes. The following
+example asks for the output of 0.001 ETH on Ethereum mainnet. It requires
+an RPC endpoint and no wallet. Quantities in Python are integer base units.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">web3</span><span class="w"> </span><span class="kn">import</span> <span class="n">Web3</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">uniswap</span><span class="w"> </span><span class="kn">import</span> <span class="n">find_route</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">uniswap.constants</span><span class="w"> </span><span class="kn">import</span> <span class="n">ETH_ADDRESS</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">uniswap.tokens</span><span class="w"> </span><span class="kn">import</span> <span class="n">tokens_mainnet</span>
+
+<span class="n">w3</span> <span class="o">=</span> <span class="n">Web3</span><span class="p">(</span><span class="n">Web3</span><span class="o">.</span><span class="n">HTTPProvider</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">&quot;PROVIDER&quot;</span><span class="p">]))</span>
+<span class="n">quote</span> <span class="o">=</span> <span class="n">find_route</span><span class="p">(</span><span class="n">w3</span><span class="p">,</span> <span class="n">ETH_ADDRESS</span><span class="p">,</span> <span class="n">tokens_mainnet</span><span class="p">[</span><span class="s2">&quot;USDC&quot;</span><span class="p">],</span> <span class="mi">10</span><span class="o">**</span><span class="mi">15</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">quote</span><span class="o">.</span><span class="n">version</span><span class="p">,</span> <span class="n">quote</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="n">quote</span><span class="o">.</span><span class="n">fees</span><span class="p">,</span> <span class="n">quote</span><span class="o">.</span><span class="n">amount_out</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">quote</span><span class="o">.</span><span class="n">chain_id</span><span class="p">,</span> <span class="n">quote</span><span class="o">.</span><span class="n">block_number</span><span class="p">)</span>
+
+<span class="c1"># After reviewing a fresh quote and the signing client&#39;s slippage setting:</span>
+<span class="c1"># params = quote.swap_kwargs(uni4)</span>
+<span class="c1"># tx_hash = uni4.make_swap_input(**params)  # signs and sends</span>
+</pre></div>
+</div>
+<p>The search uses the same direct and two-hop candidates as <a class="reference internal" href="cli.html"><span class="doc">Command line interface</span></a>.
+It compares output before gas at a single block. Pass <code class="docutils literal notranslate"><span class="pre">version=3,</span> <span class="pre">fee=500</span></code>
+to restrict the search to one direct v3 pool. A quote does not verify
+balances, allowances or router deployment compatibility.</p>
+<p><code class="docutils literal notranslate"><span class="pre">swap_kwargs</span></code> prepares the chosen route for a synchronous
+<a class="reference internal" href="api.html#uniswap.Uniswap4" title="uniswap.Uniswap4"><code class="xref py py-class docutils literal notranslate"><span class="pre">Uniswap4</span></code></a> client on the same chain. It preserves native
+endpoints, checks wrapped currency for legacy pools and passes the quoted
+output as <code class="docutils literal notranslate"><span class="pre">qtycap</span></code>. The signing client applies its slippage tolerance.
+No other route is selected if execution fails. On Sepolia, v2 quotes use a
+separate router and cannot be passed to <code class="docutils literal notranslate"><span class="pre">swap_kwargs</span></code>. The CLI handles
+that deployment directly.</p>
+</section>
+<section id="explicit-routes">
+<h3><a class="toc-backref" href="#id15" role="doc-backlink">Explicit routes</a><a class="headerlink" href="#explicit-routes" title="Link to this heading">#</a></h3>
 <p>Use <a class="reference internal" href="api.html#uniswap.Uniswap4.make_swap_input" title="uniswap.Uniswap4.make_swap_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">make_swap_input()</span></code></a> to swap ETH → USDC → DAI in
 one transaction on Ethereum mainnet. Pass the token path in <code class="docutils literal notranslate"><span class="pre">route_legacy</span></code>.
 Choose either v2 or v3 for both hops.
@@ -616,6 +660,7 @@ client’s <code class="docutils literal notranslate"><span class="pre">max_slip
 <code class="docutils literal notranslate"><span class="pre">qtycap</span></code>. The client applies the slippage tolerance when building the swap.</p>
 <p>For a dry run on a testnet, follow the Sepolia demos in the
 <a class="reference external" href="https://github.com/uniswap-python/uniswap-python/blob/master/skills/uniswap-trading/README.md">agent skill README</a>.</p>
+</section>
 </section>
 </section>
 
@@ -682,7 +727,11 @@ client’s <code class="docutils literal notranslate"><span class="pre">max_slip
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#liquidity-management-v3">Liquidity management (v3)</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#uniswap-v4-client-with-universalrouter">Uniswap v4 client with UniversalRouter</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#uniswap-v4-client-with-universalrouter">Uniswap v4 client with UniversalRouter</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#automatic-route-selection">Automatic route selection</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#explicit-routes">Explicit routes</a></li>
+</ul>
+</li>
 </ul>
   </nav></div>
 

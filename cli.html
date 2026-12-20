@@ -360,10 +360,24 @@
             </div>
             <nav aria-label="Page">
                 <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#example-usage">Example usage</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#usage">Usage</a><ul class="nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#find-a-price">Find a price</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#migrating-from-0-9-2">Migrating from 0.9.2</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#quotes-and-swap-previews">Quotes and swap previews</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#reviewing-a-swap">Reviewing a swap</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#pinned-prices-and-token-metadata">Pinned prices and token metadata</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#configuration-and-safety">Configuration and safety</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#command-reference">Command reference</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#unipy">unipy</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#unipy-approve">approve</a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#unipy-balance">balance</a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#unipy-price">price</a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#unipy-quote">quote</a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#unipy-status">status</a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#unipy-swap">swap</a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#unipy-token">token</a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#unipy-tokendb">tokendb</a></li>
 </ul>
@@ -383,17 +397,210 @@
                   
   <section id="command-line-interface">
 <h1>Command line interface<a class="headerlink" href="#command-line-interface" title="Link to this heading">#</a></h1>
-<p>Use <code class="docutils literal notranslate"><span class="pre">unipy</span></code> to get price quotes and inspect token metadata from the terminal.</p>
-<p>For JSON output, balance checks and swap previews, see the <a class="reference internal" href="agent-skill.html"><span class="doc">AI agent skill</span></a>
-guide for the separate <code class="docutils literal notranslate"><span class="pre">uniswap_agent.py</span></code> command.</p>
-<section id="example-usage">
-<h2>Example usage<a class="headerlink" href="#example-usage" title="Link to this heading">#</a></h2>
-<p>Set <code class="docutils literal notranslate"><span class="pre">PROVIDER</span></code> to an Ethereum mainnet RPC URL to try these commands.
-Use a token symbol from the built-in database or a contract address.
-The docs build runs <code class="docutils literal notranslate"><span class="pre">unipy</span></code> with fixed sample data. Your quotes will vary.</p>
-<p>Compare the first two commands to see the same quote in DAI and in base
-units (<code class="docutils literal notranslate"><span class="pre">--raw</span></code>). The next examples use a token address, select a fee tier,
-query a v4 pool, and inspect token metadata.</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">unipy</span></code> to check a price, inspect a token, look up a balance or
+preview a swap. Add <code class="docutils literal notranslate"><span class="pre">--json</span></code> before any command to use the same result
+in a script or an <a class="reference internal" href="agent-skill.html"><span class="doc">agent skill</span></a>.</p>
+<p>These examples use the CLI introduced in 0.10.0. To try it from a source
+checkout, run <code class="docutils literal notranslate"><span class="pre">python3</span> <span class="pre">-m</span> <span class="pre">pip</span> <span class="pre">install</span> <span class="pre">.</span></code> in a virtual environment.
+Run <code class="docutils literal notranslate"><span class="pre">unipy</span> <span class="pre">--help</span></code> offline to see the commands.</p>
+<section id="find-a-price">
+<h2>Find a price<a class="headerlink" href="#find-a-price" title="Link to this heading">#</a></h2>
+<p>Set <code class="docutils literal notranslate"><span class="pre">PROVIDER</span></code> to an Ethereum mainnet RPC endpoint. Run <code class="docutils literal notranslate"><span class="pre">unipy</span> <span class="pre">price</span> <span class="pre">ETH</span> <span class="pre">USDC</span></code>
+for the estimated USDC output of one ETH. Add an amount to quote a different
+trade size. The result includes pool fees and price impact. A one-token
+quote is only an approximation of the spot price.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>unipy<span class="w"> </span>price<span class="w"> </span>ETH<span class="w"> </span>USDC
+<span class="go">3125.0</span>
+
+<span class="gp">$ </span>unipy<span class="w"> </span>price<span class="w"> </span>ETH<span class="w"> </span>USDC<span class="w"> </span><span class="m">0</span>.001
+<span class="go">3.125</span>
+
+<span class="gp">$ </span>unipy<span class="w"> </span>--json<span class="w"> </span>price<span class="w"> </span>ETH<span class="w"> </span>USDC<span class="w"> </span><span class="m">0</span>.001
+<span class="go">{</span>
+<span class="go">  &quot;chain_id&quot;: 1,</span>
+<span class="go">  &quot;block_number&quot;: 12345678,</span>
+<span class="go">  &quot;version&quot;: 3,</span>
+<span class="go">  &quot;route&quot;: [</span>
+<span class="go">    &quot;0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2&quot;,</span>
+<span class="go">    &quot;0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&quot;</span>
+<span class="go">  ],</span>
+<span class="go">  &quot;fees&quot;: [</span>
+<span class="go">    500</span>
+<span class="go">  ],</span>
+<span class="go">  &quot;token_in&quot;: &quot;0x0000000000000000000000000000000000000000&quot;,</span>
+<span class="go">  &quot;token_out&quot;: &quot;0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&quot;,</span>
+<span class="go">  &quot;qty_in&quot;: 1000000000000000,</span>
+<span class="go">  &quot;amount_out&quot;: 3125000,</span>
+<span class="go">  &quot;decimals_amount_out&quot;: 6,</span>
+<span class="go">  &quot;amount_out_human&quot;: &quot;3.125&quot;</span>
+<span class="go">}</span>
+</pre></div>
+</div>
+<p>The three commands share one search. With no version or fee set, each
+compares exact-input quotes at one block and picks the largest output before
+gas. Use <code class="docutils literal notranslate"><span class="pre">price</span></code> for a number, <code class="docutils literal notranslate"><span class="pre">quote</span></code> to inspect the route and <code class="docutils literal notranslate"><span class="pre">swap</span></code>
+to preview the transaction. Separate calls can observe different blocks. The examples use fixed
+sample data. Use <code class="docutils literal notranslate"><span class="pre">--json</span></code> to see the winning version, block, token path,
+fees in millionths and, for v4, tick spacings.</p>
+<ul class="simple">
+<li><p>The search checks direct v2 pools and standard 0.01%, 0.05%, 0.3% and
+1% tiers on v3 and v4. V4 uses standard tick spacing and zero hooks.</p></li>
+<li><p>It also tries a two-hop path through the wrapped native token on v2/v3
+or native currency on v4. If that token is an endpoint, it tries USDC
+on Ethereum, Arbitrum, Base, Optimism and Unichain unless USDC is already
+in the pair. For each protocol it takes the highest-output first leg
+and quotes the full path at each final fee tier.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--version</span></code> or <code class="docutils literal notranslate"><span class="pre">UNISWAP_VERSION</span></code> limits the search to one protocol.
+<code class="docutils literal notranslate"><span class="pre">--fee</span></code> selects direct pools at that tier. To query one pool, set
+both, for example <code class="docutils literal notranslate"><span class="pre">unipy</span> <span class="pre">--version</span> <span class="pre">3</span> <span class="pre">price</span> <span class="pre">ETH</span> <span class="pre">USDC</span> <span class="pre">--fee</span> <span class="pre">0.05%</span></code>.</p></li>
+<li><p>The search skips reverting pools and prefers fewer hops on ties.
+It does not split trades, mix protocols or subtract gas costs. Each
+route adds RPC calls, so a pinned lookup is faster.</p></li>
+</ul>
+<section id="migrating-from-0-9-2">
+<h3>Migrating from 0.9.2<a class="headerlink" href="#migrating-from-0-9-2" title="Link to this heading">#</a></h3>
+<p>The output of <code class="docutils literal notranslate"><span class="pre">price</span></code> is still a number. The pool behind it can change.
+To reproduce the previous v3 default, use
+<code class="docutils literal notranslate"><span class="pre">unipy</span> <span class="pre">--version</span> <span class="pre">3</span> <span class="pre">price</span> <span class="pre">ETH</span> <span class="pre">USDC</span> <span class="pre">--fee</span> <span class="pre">0.3%</span></code>. Setting only the version
+still compares fees and routes. With v2, the old token-to-token lookup
+usually went through WETH. The search also considers a direct pair.
+Use an explicit Python path to require a particular intermediate token.
+For v1 and v2, remove any fee other than 0.3%. These versions previously
+ignored the requested fee. An unsupported fee now raises an error.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">--quantity</span></code> option still takes integer base units. The new positional
+amount is in tokens. The <code class="docutils literal notranslate"><span class="pre">tokendb</span> <span class="pre">--metadata</span></code> text output now uses hexadecimal
+addresses. For scripts, use <code class="docutils literal notranslate"><span class="pre">unipy</span> <span class="pre">--json</span> <span class="pre">tokendb</span> <span class="pre">--metadata</span></code>.</p>
+<p>For the Python equivalent, see the
+<a class="reference internal" href="examples.html#universal-router-routes"><span class="std std-ref">Universal Router example</span></a>.</p>
+</section>
+</section>
+<section id="quotes-and-swap-previews">
+<h2>Quotes and swap previews<a class="headerlink" href="#quotes-and-swap-previews" title="Link to this heading">#</a></h2>
+<p>Set <code class="docutils literal notranslate"><span class="pre">PROVIDER</span></code> to a JSON-RPC endpoint. Try these commands on Sepolia
+without a wallet or private key.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">PROVIDER</span><span class="o">=</span>https://ethereum-sepolia-rpc.publicnode.com
+</pre></div>
+</div>
+<p>Use <code class="docutils literal notranslate"><span class="pre">quote</span></code> to see how much USDC you could get for 0.001 ETH. The docs
+build runs the commands with fixed sample data, so live quotes will vary.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>unipy<span class="w"> </span>--version<span class="w"> </span><span class="m">4</span><span class="w"> </span>quote<span class="w"> </span>ETH<span class="w"> </span>USDC<span class="w"> </span><span class="m">0</span>.001<span class="w"> </span>--fee<span class="w"> </span><span class="m">0</span>.3%<span class="w"> </span>--tick-spacing<span class="w"> </span><span class="m">60</span>
+<span class="go">chain_id: 11155111</span>
+<span class="go">block_number: 12345678</span>
+<span class="go">version: 4</span>
+<span class="go">route: ETH -&gt; USDC</span>
+<span class="go">fees: 0.3%</span>
+<span class="go">token_in: 0x0000000000000000000000000000000000000000</span>
+<span class="go">token_out: 0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238</span>
+<span class="go">qty_in: 0.001 ETH (1000000000000000 base units)</span>
+<span class="go">tick_spacings: [60]</span>
+<span class="go">amount_out: 3.125 USDC (3125000 base units)</span>
+</pre></div>
+</div>
+<p>Both <code class="docutils literal notranslate"><span class="pre">quote</span></code> and <code class="docutils literal notranslate"><span class="pre">swap</span></code> take amounts in input tokens. For ETH, <code class="docutils literal notranslate"><span class="pre">1</span></code>
+and <code class="docutils literal notranslate"><span class="pre">1.0</span></code> both mean one ETH. Pass <code class="docutils literal notranslate"><span class="pre">--base-units</span></code> to enter an integer
+in the smallest unit instead. For example, <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">--base-units</span></code> means one
+wei. The CLI rejects amounts that would require rounding.</p>
+<p>Specify the pool fee as a percentage (<code class="docutils literal notranslate"><span class="pre">0.3%</span></code>), a decimal fraction
+(<code class="docutils literal notranslate"><span class="pre">0.003</span></code>) or an integer in millionths (<code class="docutils literal notranslate"><span class="pre">3000</span></code>). All three select the
+same fee. On v4 the tick spacing also identifies the pool.</p>
+<p>Add <code class="docutils literal notranslate"><span class="pre">--json</span></code> to get the same quote as structured data. The <code class="docutils literal notranslate"><span class="pre">swap</span></code>
+preview also shows the minimum output after 1% slippage.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>unipy<span class="w"> </span>--json<span class="w"> </span>--version<span class="w"> </span><span class="m">4</span><span class="w"> </span>quote<span class="w"> </span>ETH<span class="w"> </span>USDC<span class="w"> </span><span class="m">0</span>.001<span class="w"> </span>--fee<span class="w"> </span><span class="m">0</span>.3%<span class="w"> </span>--tick-spacing<span class="w"> </span><span class="m">60</span>
+<span class="go">{</span>
+<span class="go">  &quot;chain_id&quot;: 11155111,</span>
+<span class="go">  &quot;block_number&quot;: 12345678,</span>
+<span class="go">  &quot;version&quot;: 4,</span>
+<span class="go">  &quot;route&quot;: [</span>
+<span class="go">    &quot;0x0000000000000000000000000000000000000000&quot;,</span>
+<span class="go">    &quot;0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238&quot;</span>
+<span class="go">  ],</span>
+<span class="go">  &quot;fees&quot;: [</span>
+<span class="go">    3000</span>
+<span class="go">  ],</span>
+<span class="go">  &quot;token_in&quot;: &quot;0x0000000000000000000000000000000000000000&quot;,</span>
+<span class="go">  &quot;token_out&quot;: &quot;0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238&quot;,</span>
+<span class="go">  &quot;qty_in&quot;: 1000000000000000,</span>
+<span class="go">  &quot;tick_spacings&quot;: [</span>
+<span class="go">    60</span>
+<span class="go">  ],</span>
+<span class="go">  &quot;amount_out&quot;: 3125000,</span>
+<span class="go">  &quot;decimals_qty_in&quot;: 18,</span>
+<span class="go">  &quot;qty_in_human&quot;: &quot;0.001&quot;,</span>
+<span class="go">  &quot;decimals_amount_out&quot;: 6,</span>
+<span class="go">  &quot;amount_out_human&quot;: &quot;3.125&quot;</span>
+<span class="go">}</span>
+
+<span class="gp">$ </span>unipy<span class="w"> </span>--json<span class="w"> </span>--version<span class="w"> </span><span class="m">4</span><span class="w"> </span>swap<span class="w"> </span>ETH<span class="w"> </span>USDC<span class="w"> </span><span class="m">0</span>.001<span class="w"> </span>--fee<span class="w"> </span><span class="m">0</span>.3%<span class="w"> </span>--tick-spacing<span class="w"> </span><span class="m">60</span>
+<span class="go">{</span>
+<span class="go">  &quot;chain_id&quot;: 11155111,</span>
+<span class="go">  &quot;block_number&quot;: 12345678,</span>
+<span class="go">  &quot;version&quot;: 4,</span>
+<span class="go">  &quot;route&quot;: [</span>
+<span class="go">    &quot;0x0000000000000000000000000000000000000000&quot;,</span>
+<span class="go">    &quot;0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238&quot;</span>
+<span class="go">  ],</span>
+<span class="go">  &quot;fees&quot;: [</span>
+<span class="go">    3000</span>
+<span class="go">  ],</span>
+<span class="go">  &quot;token_in&quot;: &quot;0x0000000000000000000000000000000000000000&quot;,</span>
+<span class="go">  &quot;token_out&quot;: &quot;0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238&quot;,</span>
+<span class="go">  &quot;qty_in&quot;: 1000000000000000,</span>
+<span class="go">  &quot;tick_spacings&quot;: [</span>
+<span class="go">    60</span>
+<span class="go">  ],</span>
+<span class="go">  &quot;router&quot;: &quot;0x7E4f6c5e954Da5c61B3423D81E2277431Ac043f3&quot;,</span>
+<span class="go">  &quot;wallet&quot;: null,</span>
+<span class="go">  &quot;quoted_out&quot;: 3125000,</span>
+<span class="go">  &quot;min_out&quot;: 3093750,</span>
+<span class="go">  &quot;slippage&quot;: 0.01,</span>
+<span class="go">  &quot;preview_id&quot;: &quot;12345678.36e9c1e0f0cde8e4bdf2b112eb82bf96&quot;,</span>
+<span class="go">  &quot;broadcast&quot;: false,</span>
+<span class="go">  &quot;decimals_qty_in&quot;: 18,</span>
+<span class="go">  &quot;qty_in_human&quot;: &quot;0.001&quot;,</span>
+<span class="go">  &quot;decimals_quoted_out&quot;: 6,</span>
+<span class="go">  &quot;quoted_out_human&quot;: &quot;3.125&quot;,</span>
+<span class="go">  &quot;decimals_min_out&quot;: 6,</span>
+<span class="go">  &quot;min_out_human&quot;: &quot;3.09375&quot;,</span>
+<span class="go">  &quot;note&quot;: &quot;dry-run: review the route and minimum before using --broadcast --confirm PREVIEW_ID&quot;</span>
+<span class="go">}</span>
+</pre></div>
+</div>
+<p>For <code class="docutils literal notranslate"><span class="pre">quote</span></code>, <code class="docutils literal notranslate"><span class="pre">balance</span></code>, <code class="docutils literal notranslate"><span class="pre">swap</span></code> and <code class="docutils literal notranslate"><span class="pre">approve</span></code>, use ETH, WETH or USDC
+on Ethereum mainnet and Sepolia, or DAI on mainnet. For other tokens
+and networks, pass the contract address. Use native ETH for the Sepolia
+v2 demo. Use <code class="docutils literal notranslate"><span class="pre">--base-units</span></code> with a positional amount on any of the three
+commands to supply an exact integer quantity.</p>
+<section id="reviewing-a-swap">
+<h3>Reviewing a swap<a class="headerlink" href="#reviewing-a-swap" title="Link to this heading">#</a></h3>
+<p>Set <code class="docutils literal notranslate"><span class="pre">UNISWAP_AGENT_ADDRESS</span></code> before previewing a swap you intend to send.
+Check the wallet, chain, router, input, path, fees and <code class="docutils literal notranslate"><span class="pre">min_out</span></code>. A preview
+without a wallet is useful for exploration. Generate a fresh one with the
+wallet set before sending.</p>
+<p>After review, repeat the same swap command with <code class="docutils literal notranslate"><span class="pre">--broadcast</span> <span class="pre">--confirm</span> <span class="pre">PREVIEW_ID</span></code>,
+using the <code class="docutils literal notranslate"><span class="pre">preview_id</span></code> from that preview. The CLI repeats the search at
+the original block and checks that the plan matches. It rejects a block more
+than five minutes old, a changed plan or a different signing wallet. If your
+RPC cannot read recent historical state, try a fresh preview on another RPC.
+The ID identifies a plan and can be reused during that window. Never resubmit
+a transaction without checking the original receipt.</p>
+<p>The preview minimum covers token output. Network gas is separate. At send
+time the Universal Router client uses the RPC priority fee and a maximum
+fee of twice the current base fee plus that tip. On networks without a
+base fee, it uses the RPC gas price.</p>
+<p>Swaps use the Universal Router for v2, v3 and v4. Sepolia v2 uses its own
+v2 router. Native input needs no approval. For ERC-20 input, check allowances
+for the router shown in the preview. Use <code class="docutils literal notranslate"><span class="pre">--version</span> <span class="pre">4</span> <span class="pre">approve</span></code> for Permit2
+and the Universal Router even when the winning pools are v2 or v3.
+For Sepolia v2 use <code class="docutils literal notranslate"><span class="pre">--version</span> <span class="pre">2</span> <span class="pre">approve</span></code>. Approvals are separate transactions.</p>
+</section>
+</section>
+<section id="pinned-prices-and-token-metadata">
+<h2>Pinned prices and token metadata<a class="headerlink" href="#pinned-prices-and-token-metadata" title="Link to this heading">#</a></h2>
+<p>Switch <code class="docutils literal notranslate"><span class="pre">PROVIDER</span></code> to an Ethereum mainnet RPC URL for these examples.
+Use <code class="docutils literal notranslate"><span class="pre">price</span></code> for a single number. By default it quotes one whole input
+token. Compare the first two commands to see the same quote in DAI and
+in base units (<code class="docutils literal notranslate"><span class="pre">--raw</span></code>). To change the input, use <code class="docutils literal notranslate"><span class="pre">--amount</span> <span class="pre">0.001</span></code> for
+0.001 tokens or the existing <code class="docutils literal notranslate"><span class="pre">--quantity</span></code> option for integer base units.</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>unipy<span class="w"> </span>--version<span class="w"> </span><span class="m">3</span><span class="w"> </span>price<span class="w"> </span>WETH<span class="w"> </span>DAI
 <span class="go">3125.0</span>
 
@@ -403,10 +610,10 @@ query a v4 pool, and inspect token metadata.</p>
 <span class="gp">$ </span>unipy<span class="w"> </span>--version<span class="w"> </span><span class="m">3</span><span class="w"> </span>price<span class="w"> </span>WETH<span class="w"> </span>0xdac17f958d2ee523a2206206994597c13d831ec7
 <span class="go">3124.0</span>
 
-<span class="gp">$ </span>unipy<span class="w"> </span>--version<span class="w"> </span><span class="m">3</span><span class="w"> </span>price<span class="w"> </span>--fee<span class="w"> </span><span class="m">500</span><span class="w"> </span>ETH<span class="w"> </span>USDC
+<span class="gp">$ </span>unipy<span class="w"> </span>--version<span class="w"> </span><span class="m">3</span><span class="w"> </span>price<span class="w"> </span>--fee<span class="w"> </span><span class="m">0</span>.05%<span class="w"> </span>ETH<span class="w"> </span>USDC
 <span class="go">3125.0</span>
 
-<span class="gp">$ </span>unipy<span class="w"> </span>--version<span class="w"> </span><span class="m">4</span><span class="w"> </span>price<span class="w"> </span>--fee<span class="w"> </span><span class="m">100</span><span class="w"> </span>DAI<span class="w"> </span>USDC
+<span class="gp">$ </span>unipy<span class="w"> </span>--version<span class="w"> </span><span class="m">4</span><span class="w"> </span>price<span class="w"> </span>--fee<span class="w"> </span><span class="m">0</span>.01%<span class="w"> </span>DAI<span class="w"> </span>USDC
 <span class="go">0.9999</span>
 
 <span class="gp">$ </span>unipy<span class="w"> </span>--version<span class="w"> </span><span class="m">3</span><span class="w"> </span>token<span class="w"> </span>0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2
@@ -414,20 +621,45 @@ query a v4 pool, and inspect token metadata.</p>
 
 <span class="gp">$ </span>unipy<span class="w"> </span>--version<span class="w"> </span><span class="m">3</span><span class="w"> </span>tokendb<span class="w"> </span>--metadata
 <span class="go">BaseToken(ETH, &#39;0x0000000000000000000000000000000000000000&#39;)</span>
-<span class="go">Token(WETH, b&quot;\xc0*\xaa9\xb2#\xfe\x8d\n\x0e\\O&#39;\xea\xd9\x08&lt;ul\xc2&quot;, 18)</span>
-<span class="go">Token(DAI, b&quot;k\x17Tt\xe8\x90\x94\xc4M\xa9\x8b\x95N\xed\xea\xc4\x95&#39;\x1d\x0f&quot;, 18)</span>
-<span class="go">Token(BAT, b&#39;\r\x87u\xf6HC\x06y\xa7\t\xe9\x8d+\x0c\xb6%\r(\x87\xef&#39;, 18)</span>
-<span class="go">Token(WBTC, b&#39;&quot;`\xfa\xc5\xe5T*w:\xa4O\xbc\xfe\xdf|\x19;\xc2\xc5\x99&#39;, 8)</span>
-<span class="go">Token(UNI, b&#39;\x1f\x98@\xa8]Z\xf5\xbf\x1d\x17b\xf9%\xbd\xad\xdcB\x01\xf9\x84&#39;, 18)</span>
-<span class="go">Token(USDC, b&#39;\xa0\xb8i\x91\xc6!\x8b6\xc1\xd1\x9dJ.\x9e\xb0\xce6\x06\xebH&#39;, 6)</span>
-<span class="go">Token(USDT, b&#39;\xda\xc1\x7f\x95\x8d.\xe5#\xa2 b\x06\x99E\x97\xc1=\x83\x1e\xc7&#39;, 6)</span>
+<span class="go">Token(WETH, &#39;0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2&#39;, 18)</span>
+<span class="go">Token(DAI, &#39;0x6B175474E89094C44Da98b954EedeAC495271d0F&#39;, 18)</span>
+<span class="go">Token(BAT, &#39;0x0D8775F648430679A709E98d2b0Cb6250d2887EF&#39;, 18)</span>
+<span class="go">Token(WBTC, &#39;0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599&#39;, 8)</span>
+<span class="go">Token(UNI, &#39;0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984&#39;, 18)</span>
+<span class="go">Token(USDC, &#39;0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&#39;, 6)</span>
+<span class="go">Token(USDT, &#39;0xdAC17F958D2ee523a2206206994597C13D831ec7&#39;, 6)</span>
 </pre></div>
 </div>
 </section>
-<section id="usage">
-<h2>Usage<a class="headerlink" href="#usage" title="Link to this heading">#</a></h2>
+<section id="configuration-and-safety">
+<h2>Configuration and safety<a class="headerlink" href="#configuration-and-safety" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>Select a protocol with <code class="docutils literal notranslate"><span class="pre">--version</span></code> before the command. An explicit version
+overrides <code class="docutils literal notranslate"><span class="pre">UNISWAP_VERSION</span></code>. On Sepolia, automatic routing considers
+v2 and v4. Commands outside the route search default to v3. Only <code class="docutils literal notranslate"><span class="pre">price</span></code>,
+<code class="docutils literal notranslate"><span class="pre">token</span></code> and <code class="docutils literal notranslate"><span class="pre">tokendb</span></code> support v1.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">UNISWAP_AGENT_RPC</span></code> is a fallback for <code class="docutils literal notranslate"><span class="pre">PROVIDER</span></code>. Only <code class="docutils literal notranslate"><span class="pre">price</span></code>,
+<code class="docutils literal notranslate"><span class="pre">token</span></code> and <code class="docutils literal notranslate"><span class="pre">tokendb</span></code> also look for <code class="docutils literal notranslate"><span class="pre">PROVIDER</span></code> in a <code class="docutils literal notranslate"><span class="pre">.env</span></code> file.</p></li>
+<li><p>Set <code class="docutils literal notranslate"><span class="pre">UNISWAP_AGENT_ADDRESS</span></code> to check a wallet balance. Keep private
+keys out of command arguments and shell history.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">swap</span></code> and <code class="docutils literal notranslate"><span class="pre">approve</span></code> only preview by default. Sending requires
+<code class="docutils literal notranslate"><span class="pre">--broadcast</span></code> and <code class="docutils literal notranslate"><span class="pre">UNISWAP_AGENT_PRIVATE_KEY</span></code> in the environment.
+Outside the recognized testnets, sending also requires both
+<code class="docutils literal notranslate"><span class="pre">UNISWAP_AGENT_ALLOW_MAINNET=1</span></code> and <code class="docutils literal notranslate"><span class="pre">--allow-mainnet</span></code> on that call.</p></li>
+<li><p>The default slippage ceiling is 5% (<code class="docutils literal notranslate"><span class="pre">UNISWAP_AGENT_MAX_SLIPPAGE=0.05</span></code>).
+For every protocol, the CLI encodes the reviewed minimum in base units.
+A swap with a minimum that rounds down to zero is refused.</p></li>
+</ul>
+<p>With <code class="docutils literal notranslate"><span class="pre">--json</span></code>, read one object from stdout on success. On failure check
+stderr for <code class="docutils literal notranslate"><span class="pre">error</span></code> and <code class="docutils literal notranslate"><span class="pre">kind</span></code>. Exit code 2 indicates incorrect usage or
+a safety refusal. Exit code 1 indicates a runtime error. Always check
+the transaction receipt before retrying a broadcast.</p>
+</section>
+<section id="command-reference">
+<h2>Command reference<a class="headerlink" href="#command-reference" title="Link to this heading">#</a></h2>
 <section id="unipy">
 <h3>unipy<a class="headerlink" href="#unipy" title="Link to this heading">#</a></h3>
+<p>Inspect tokens, quote prices and preview swaps. Set PROVIDER to an RPC URL.</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>unipy<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span>COMMAND<span class="w"> </span><span class="o">[</span>ARGS<span class="o">]</span>...
 </pre></div>
 </div>
@@ -438,46 +670,100 @@ query a v4 pool, and inspect token metadata.</p>
 <dd></dd></dl>
 
 <dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-json">
+<span class="sig-name descname"><span class="pre">--json</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-json" title="Link to this definition">#</a></dt>
+<dd><p>Write one JSON result to stdout or an error to stderr.</p>
+</dd></dl>
+
+<dl class="std option">
 <dt class="sig sig-object std" id="cmdoption-unipy-version">
 <span class="sig-name descname"><span class="pre">--version</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;version&gt;</span></span><a class="headerlink" href="#cmdoption-unipy-version" title="Link to this definition">#</a></dt>
-<dd><dl class="field-list simple">
+<dd><p>Pin a protocol version (or set UNISWAP_VERSION). Price, quote and swap compare v2-v4 by default.</p>
+<dl class="field-list simple">
 <dt class="field-odd">Options<span class="colon">:</span></dt>
 <dd class="field-odd"><p>1 | 2 | 3 | 4</p>
 </dd>
 </dl>
 </dd></dl>
 
-<section id="unipy-price">
-<h4>price<a class="headerlink" href="#unipy-price" title="Link to this heading">#</a></h4>
-<p>Returns the price of <code class="docutils literal notranslate"><span class="pre">quantity</span></code> tokens of <code class="docutils literal notranslate"><span class="pre">token_in</span></code> quoted in <code class="docutils literal notranslate"><span class="pre">token_out</span></code>.</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>unipy<span class="w"> </span>price<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span>TOKEN_IN<span class="w"> </span>TOKEN_OUT
+<section id="unipy-approve">
+<h4>approve<a class="headerlink" href="#unipy-approve" title="Link to this heading">#</a></h4>
+<p>Preview a token approval. Pass –broadcast to send.</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>unipy<span class="w"> </span>approve<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span>TOKEN
 </pre></div>
 </div>
 <p class="rubric">Options</p>
 <dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-approve-broadcast">
+<span class="sig-name descname"><span class="pre">--broadcast</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-approve-broadcast" title="Link to this definition">#</a></dt>
+<dd><p>Sign and send. Without this flag, only preview the transaction.</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-approve-allow-mainnet">
+<span class="sig-name descname"><span class="pre">--allow-mainnet</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-approve-allow-mainnet" title="Link to this definition">#</a></dt>
+<dd><p>Also requires UNISWAP_AGENT_ALLOW_MAINNET=1 outside testnets.</p>
+</dd></dl>
+
+<p class="rubric">Arguments</p>
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-approve-arg-TOKEN">
+<span class="sig-name descname"><span class="pre">TOKEN</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-approve-arg-TOKEN" title="Link to this definition">#</a></dt>
+<dd><p>Required argument</p>
+</dd></dl>
+
+</section>
+<section id="unipy-balance">
+<h4>balance<a class="headerlink" href="#unipy-balance" title="Link to this heading">#</a></h4>
+<p>Check the balance of TOKEN for UNISWAP_AGENT_ADDRESS.</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>unipy<span class="w"> </span>balance<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span>TOKEN
+</pre></div>
+</div>
+<p class="rubric">Arguments</p>
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-balance-arg-TOKEN">
+<span class="sig-name descname"><span class="pre">TOKEN</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-balance-arg-TOKEN" title="Link to this definition">#</a></dt>
+<dd><p>Required argument</p>
+</dd></dl>
+
+</section>
+<section id="unipy-price">
+<h4>price<a class="headerlink" href="#unipy-price" title="Link to this heading">#</a></h4>
+<p>Quote AMOUNT of TOKEN_IN in TOKEN_OUT (default one token).</p>
+<p>Compares direct and selected two-hop routes by output before gas.
+Use –json to inspect the chosen path and fee tiers.</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>unipy<span class="w"> </span>price<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span>TOKEN_IN<span class="w"> </span>TOKEN_OUT<span class="w"> </span><span class="o">[</span>AMOUNT<span class="o">]</span>
+</pre></div>
+</div>
+<p class="rubric">Options</p>
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-price-base-units">
+<span class="sig-name descname"><span class="pre">--base-units</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-price-base-units" title="Link to this definition">#</a></dt>
+<dd><p>Read positional AMOUNT as integer base units.</p>
+</dd></dl>
+
+<dl class="std option">
 <dt class="sig sig-object std" id="cmdoption-unipy-price-raw">
 <span class="sig-name descname"><span class="pre">--raw</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-price-raw" title="Link to this definition">#</a></dt>
-<dd><p>Don’t normalize the quoted price to the output token’s decimals</p>
+<dd><p>Show the output in base units only.</p>
 </dd></dl>
 
 <dl class="std option">
 <dt class="sig sig-object std" id="cmdoption-unipy-price-quantity">
 <span class="sig-name descname"><span class="pre">--quantity</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;quantity&gt;</span></span><a class="headerlink" href="#cmdoption-unipy-price-quantity" title="Link to this definition">#</a></dt>
-<dd><p>Quantity of input tokens (token_in) to get price of. Falls back to one full unit of the input token by default (10**18 for WETH, for example).</p>
+<dd><p>Input in integer base units. Cannot be combined with –amount.</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-price-amount">
+<span class="sig-name descname"><span class="pre">--amount</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;TOKENS&gt;</span></span><a class="headerlink" href="#cmdoption-unipy-price-amount" title="Link to this definition">#</a></dt>
+<dd><p>Input in tokens, e.g. 0.001. Defaults to one token.</p>
 </dd></dl>
 
 <dl class="std option">
 <dt class="sig sig-object std" id="cmdoption-unipy-price-fee">
-<span class="sig-name descname"><span class="pre">--fee</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;fee&gt;</span></span><a class="headerlink" href="#cmdoption-unipy-price-fee" title="Link to this definition">#</a></dt>
-<dd><p>Pool fee tier in hundredths of a bip (3000 = 0.3%). Ignored by v1 and v2. On v4, picks the pool with the standard tick spacing for that fee and no hooks.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Default<span class="colon">:</span></dt>
-<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">3000</span></code></p>
-</dd>
-<dt class="field-even">Options<span class="colon">:</span></dt>
-<dd class="field-even"><p>100 | 500 | 3000 | 10000</p>
-</dd>
-</dl>
+<span class="sig-name descname"><span class="pre">--fee</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;FEE&gt;</span></span><a class="headerlink" href="#cmdoption-unipy-price-fee" title="Link to this definition">#</a></dt>
+<dd><p>Pin a direct pool fee (0.3%, 0.003 or 3000 millionths). Otherwise compare standard tiers.</p>
 </dd></dl>
 
 <p class="rubric">Arguments</p>
@@ -493,10 +779,142 @@ query a v4 pool, and inspect token metadata.</p>
 <dd><p>Required argument</p>
 </dd></dl>
 
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-price-arg-AMOUNT">
+<span class="sig-name descname"><span class="pre">[AMOUNT]</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-price-arg-AMOUNT" title="Link to this definition">#</a></dt>
+<dd><p>Optional argument</p>
+</dd></dl>
+
+</section>
+<section id="unipy-quote">
+<h4>quote<a class="headerlink" href="#unipy-quote" title="Link to this heading">#</a></h4>
+<p>Compare exact-input routes for QTY tokens (for example 1 or 0.001).</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>unipy<span class="w"> </span>quote<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span>TOKEN_IN<span class="w"> </span>TOKEN_OUT<span class="w"> </span>QTY
+</pre></div>
+</div>
+<p class="rubric">Options</p>
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-quote-base-units">
+<span class="sig-name descname"><span class="pre">--base-units</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-quote-base-units" title="Link to this definition">#</a></dt>
+<dd><p>Read QTY as an integer in base units (wei for ETH).</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-quote-fee">
+<span class="sig-name descname"><span class="pre">--fee</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;FEE&gt;</span></span><a class="headerlink" href="#cmdoption-unipy-quote-fee" title="Link to this definition">#</a></dt>
+<dd><p>Pin a direct pool fee, e.g. 0.3%, 0.003 or 3000 millionths.</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-quote-tick-spacing">
+<span class="sig-name descname"><span class="pre">--tick-spacing</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;tick_spacing&gt;</span></span><a class="headerlink" href="#cmdoption-unipy-quote-tick-spacing" title="Link to this definition">#</a></dt>
+<dd><p>Pin a custom v4 pool with –version 4 and –fee.</p>
+</dd></dl>
+
+<p class="rubric">Arguments</p>
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-quote-arg-TOKEN_IN">
+<span class="sig-name descname"><span class="pre">TOKEN_IN</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-quote-arg-TOKEN_IN" title="Link to this definition">#</a></dt>
+<dd><p>Required argument</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-quote-arg-TOKEN_OUT">
+<span class="sig-name descname"><span class="pre">TOKEN_OUT</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-quote-arg-TOKEN_OUT" title="Link to this definition">#</a></dt>
+<dd><p>Required argument</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-quote-arg-QTY">
+<span class="sig-name descname"><span class="pre">QTY</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-quote-arg-QTY" title="Link to this definition">#</a></dt>
+<dd><p>Required argument</p>
+</dd></dl>
+
+</section>
+<section id="unipy-status">
+<h4>status<a class="headerlink" href="#unipy-status" title="Link to this heading">#</a></h4>
+<p>Show chain ID, wallet and connectivity information.</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>unipy<span class="w"> </span>status<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</pre></div>
+</div>
+</section>
+<section id="unipy-swap">
+<h4>swap<a class="headerlink" href="#unipy-swap" title="Link to this heading">#</a></h4>
+<p>Preview a swap of QTY tokens. Sending requires –broadcast and –confirm.</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>unipy<span class="w"> </span>swap<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span>TOKEN_IN<span class="w"> </span>TOKEN_OUT<span class="w"> </span>QTY
+</pre></div>
+</div>
+<p class="rubric">Options</p>
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-swap-base-units">
+<span class="sig-name descname"><span class="pre">--base-units</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-swap-base-units" title="Link to this definition">#</a></dt>
+<dd><p>Read QTY as an integer in base units (wei for ETH).</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-swap-fee">
+<span class="sig-name descname"><span class="pre">--fee</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;FEE&gt;</span></span><a class="headerlink" href="#cmdoption-unipy-swap-fee" title="Link to this definition">#</a></dt>
+<dd><p>Pin a direct pool fee, e.g. 0.3%, 0.003 or 3000 millionths.</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-swap-tick-spacing">
+<span class="sig-name descname"><span class="pre">--tick-spacing</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;tick_spacing&gt;</span></span><a class="headerlink" href="#cmdoption-unipy-swap-tick-spacing" title="Link to this definition">#</a></dt>
+<dd><p>Pin a custom v4 pool with –version 4 and –fee.</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-swap-slippage">
+<span class="sig-name descname"><span class="pre">--slippage</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;slippage&gt;</span></span><a class="headerlink" href="#cmdoption-unipy-swap-slippage" title="Link to this definition">#</a></dt>
+<dd><p>Fraction of the quoted output to tolerate as slippage.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Default<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">0.01</span></code></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-swap-broadcast">
+<span class="sig-name descname"><span class="pre">--broadcast</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-swap-broadcast" title="Link to this definition">#</a></dt>
+<dd><p>Sign and send. Without this flag, only preview the transaction.</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-swap-allow-mainnet">
+<span class="sig-name descname"><span class="pre">--allow-mainnet</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-swap-allow-mainnet" title="Link to this definition">#</a></dt>
+<dd><p>Also requires UNISWAP_AGENT_ALLOW_MAINNET=1 outside testnets.</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-swap-confirm">
+<span class="sig-name descname"><span class="pre">--confirm</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;PREVIEW_ID&gt;</span></span><a class="headerlink" href="#cmdoption-unipy-swap-confirm" title="Link to this definition">#</a></dt>
+<dd><p>Require this reviewed swap preview when broadcasting.</p>
+</dd></dl>
+
+<p class="rubric">Arguments</p>
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-swap-arg-TOKEN_IN">
+<span class="sig-name descname"><span class="pre">TOKEN_IN</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-swap-arg-TOKEN_IN" title="Link to this definition">#</a></dt>
+<dd><p>Required argument</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-swap-arg-TOKEN_OUT">
+<span class="sig-name descname"><span class="pre">TOKEN_OUT</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-swap-arg-TOKEN_OUT" title="Link to this definition">#</a></dt>
+<dd><p>Required argument</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-unipy-swap-arg-QTY">
+<span class="sig-name descname"><span class="pre">QTY</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-swap-arg-QTY" title="Link to this definition">#</a></dt>
+<dd><p>Required argument</p>
+</dd></dl>
+
 </section>
 <section id="unipy-token">
 <h4>token<a class="headerlink" href="#unipy-token" title="Link to this heading">#</a></h4>
-<p>Show metadata for token</p>
+<p>Show metadata for a token symbol or address.</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>unipy<span class="w"> </span>token<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span>TOKEN
 </pre></div>
 </div>
@@ -510,7 +928,7 @@ query a v4 pool, and inspect token metadata.</p>
 </section>
 <section id="unipy-tokendb">
 <h4>tokendb<a class="headerlink" href="#unipy-tokendb" title="Link to this heading">#</a></h4>
-<p>List known token addresses</p>
+<p>List known token addresses on the connected network.</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>unipy<span class="w"> </span>tokendb<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
 </pre></div>
 </div>
@@ -518,7 +936,7 @@ query a v4 pool, and inspect token metadata.</p>
 <dl class="std option">
 <dt class="sig sig-object std" id="cmdoption-unipy-tokendb-metadata">
 <span class="sig-name descname"><span class="pre">--metadata</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-unipy-tokendb-metadata" title="Link to this definition">#</a></dt>
-<dd><p>Also get metadata for tokens</p>
+<dd><p>Also fetch ERC-20 metadata.</p>
 </dd></dl>
 
 </section>
@@ -573,10 +991,24 @@ query a v4 pool, and inspect token metadata.</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#example-usage">Example usage</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#usage">Usage</a><ul class="nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#find-a-price">Find a price</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#migrating-from-0-9-2">Migrating from 0.9.2</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#quotes-and-swap-previews">Quotes and swap previews</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#reviewing-a-swap">Reviewing a swap</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#pinned-prices-and-token-metadata">Pinned prices and token metadata</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#configuration-and-safety">Configuration and safety</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#command-reference">Command reference</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#unipy">unipy</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#unipy-approve">approve</a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#unipy-balance">balance</a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#unipy-price">price</a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#unipy-quote">quote</a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#unipy-status">status</a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#unipy-swap">swap</a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#unipy-token">token</a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#unipy-tokendb">tokendb</a></li>
 </ul>

@@ -361,7 +361,6 @@
                 <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#try-a-swap-preview">Try a swap preview</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#connect-an-agent">Connect an agent</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#json-examples">JSON examples</a></li>
 </ul>
             </nav>
         </div>
@@ -376,12 +375,12 @@
   <section id="ai-agent-skill">
 <h1>AI agent skill<a class="headerlink" href="#ai-agent-skill" title="Link to this heading">#</a></h1>
 <p>The <a class="reference external" href="https://github.com/uniswap-python/uniswap-python/blob/master/skills/uniswap-trading/README.md">uniswap-trading skill</a>
-lets an agent get quotes, check balances and preview swaps. Try a dry run
+teaches agents to use <a class="reference internal" href="cli.html"><span class="doc">unipy</span></a> to get quotes, check balances and preview swaps. Try a dry run
 on Ethereum Sepolia first. You only need Python 3.12 or later, Git, Bash
 and network access. No wallet or private key is required.</p>
 <section id="try-a-swap-preview">
 <h2>Try a swap preview<a class="headerlink" href="#try-a-swap-preview" title="Link to this heading">#</a></h2>
-<p>The skill scripts ship in the repository, separately from the PyPI wheel.
+<p>The repository includes two demo scripts that call <code class="docutils literal notranslate"><span class="pre">unipy</span> <span class="pre">--json</span></code>.
 In a Bash shell, clone the repository and install the library in a virtual
 environment. If you already have a checkout, start in its root directory
 and skip the first two commands.</p>
@@ -395,8 +394,8 @@ python3<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </s
 </div>
 <p>The demo checks Sepolia’s chain ID (11155111), quotes 0.001 testnet ETH
 in USDC and prints a swap plan. Look for <code class="docutils literal notranslate"><span class="pre">&quot;broadcast&quot;:</span> <span class="pre">false</span></code> in the
-plan. A warning about the missing <code class="docutils literal notranslate"><span class="pre">PositionDescriptor</span></code> on Sepolia is
-expected. The demo does not need that contract.</p>
+plan. The demo does not need the <code class="docutils literal notranslate"><span class="pre">PositionDescriptor</span></code> contract missing
+on Sepolia.</p>
 <p>To try the same trade through v2, run this from the same directory.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">DEMO_BROADCAST</span><span class="o">=</span><span class="m">0</span><span class="w"> </span>./skills/uniswap-trading/demo_sepolia.sh
 </pre></div>
@@ -404,65 +403,14 @@ expected. The demo does not need that contract.</p>
 </section>
 <section id="connect-an-agent">
 <h2>Connect an agent<a class="headerlink" href="#connect-an-agent" title="Link to this heading">#</a></h2>
-<p>If your agent supports <code class="docutils literal notranslate"><span class="pre">SKILL.md</span></code>, copy or symlink the entire
-<code class="docutils literal notranslate"><span class="pre">skills/uniswap-trading</span></code> directory into its skills directory. Keep
-<code class="docutils literal notranslate"><span class="pre">SKILL.md</span></code> and the <code class="docutils literal notranslate"><span class="pre">scripts/</span></code> directory together.</p>
-<p>Agents can also run the CLI directly with <code class="docutils literal notranslate"><span class="pre">--json</span></code>. Read the result
-from standard output on success or the error from standard error on
-failure.</p>
-</section>
-<section id="json-examples">
-<h2>JSON examples<a class="headerlink" href="#json-examples" title="Link to this heading">#</a></h2>
-<p>From the repository root, activate the Python environment where you
-installed the library and select a Sepolia RPC endpoint.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">PROVIDER</span><span class="o">=</span>https://ethereum-sepolia-rpc.publicnode.com
-</pre></div>
-</div>
-<p>The first command quotes 0.001 ETH (10¹⁵ wei) in USDC. The second previews
-the swap and calculates the minimum output after slippage. These examples
-run the agent CLI with a fixed sample quote during the docs build. Live
-quotes will vary.</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>python3<span class="w"> </span>skills/uniswap-trading/scripts/uniswap_agent.py<span class="w"> </span>--json<span class="w"> </span>--version<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="se">\</span>
-<span class="w">    </span>quote<span class="w"> </span>ETH<span class="w"> </span>USDC<span class="w"> </span><span class="m">1000000000000000</span><span class="w"> </span>--fee<span class="w"> </span><span class="m">3000</span><span class="w"> </span>--tick-spacing<span class="w"> </span><span class="m">60</span>
-<span class="go">{</span>
-<span class="go">  &quot;chain_id&quot;: 11155111,</span>
-<span class="go">  &quot;version&quot;: 4,</span>
-<span class="go">  &quot;token_in&quot;: &quot;0x0000000000000000000000000000000000000000&quot;,</span>
-<span class="go">  &quot;token_out&quot;: &quot;0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238&quot;,</span>
-<span class="go">  &quot;qty_in&quot;: 1000000000000000,</span>
-<span class="go">  &quot;amount_out&quot;: 3125000,</span>
-<span class="go">  &quot;decimals_qty_in&quot;: 18,</span>
-<span class="go">  &quot;qty_in_human&quot;: &quot;0.001&quot;,</span>
-<span class="go">  &quot;decimals_amount_out&quot;: 6,</span>
-<span class="go">  &quot;amount_out_human&quot;: &quot;3.125&quot;</span>
-<span class="go">}</span>
-
-<span class="gp">$ </span>python3<span class="w"> </span>skills/uniswap-trading/scripts/uniswap_agent.py<span class="w"> </span>--json<span class="w"> </span>--version<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="se">\</span>
-<span class="w">    </span>swap<span class="w"> </span>ETH<span class="w"> </span>USDC<span class="w"> </span><span class="m">1000000000000000</span><span class="w"> </span>--fee<span class="w"> </span><span class="m">3000</span><span class="w"> </span>--tick-spacing<span class="w"> </span><span class="m">60</span>
-<span class="go">{</span>
-<span class="go">  &quot;chain_id&quot;: 11155111,</span>
-<span class="go">  &quot;version&quot;: 4,</span>
-<span class="go">  &quot;token_in&quot;: &quot;0x0000000000000000000000000000000000000000&quot;,</span>
-<span class="go">  &quot;token_out&quot;: &quot;0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238&quot;,</span>
-<span class="go">  &quot;qty_in&quot;: 1000000000000000,</span>
-<span class="go">  &quot;quoted_out&quot;: 3125000,</span>
-<span class="go">  &quot;min_out&quot;: 3093750,</span>
-<span class="go">  &quot;slippage&quot;: 0.01,</span>
-<span class="go">  &quot;broadcast&quot;: false,</span>
-<span class="go">  &quot;decimals_qty_in&quot;: 18,</span>
-<span class="go">  &quot;qty_in_human&quot;: &quot;0.001&quot;,</span>
-<span class="go">  &quot;decimals_quoted_out&quot;: 6,</span>
-<span class="go">  &quot;quoted_out_human&quot;: &quot;3.125&quot;,</span>
-<span class="go">  &quot;decimals_min_out&quot;: 6,</span>
-<span class="go">  &quot;min_out_human&quot;: &quot;3.09375&quot;,</span>
-<span class="go">  &quot;note&quot;: &quot;dry-run: pass --broadcast to sign and send&quot;</span>
-<span class="go">}</span>
-</pre></div>
-</div>
-<p>The CLI requires <code class="docutils literal notranslate"><span class="pre">--broadcast</span></code> to sign and send a transaction.
-See the <a class="reference external" href="https://github.com/uniswap-python/uniswap-python/blob/master/skills/uniswap-trading/SKILL.md">skill instructions</a>
-for the command reference, network restrictions and additional mainnet
-safeguards.</p>
+<p>Make sure the agent can run <code class="docutils literal notranslate"><span class="pre">unipy</span> <span class="pre">--help</span></code> in its environment. If it
+supports <code class="docutils literal notranslate"><span class="pre">SKILL.md</span></code>, copy or symlink <code class="docutils literal notranslate"><span class="pre">skills/uniswap-trading</span></code> into its
+skills directory. Any agent that can run commands and read JSON can
+also use <code class="docutils literal notranslate"><span class="pre">unipy</span> <span class="pre">--json</span></code> directly.</p>
+<p>See <a class="reference internal" href="cli.html"><span class="doc">Command line interface</span></a> for the generated Sepolia quote and swap preview, including
+the exact JSON fields and exit codes. The
+<a class="reference external" href="https://github.com/uniswap-python/uniswap-python/blob/master/skills/uniswap-trading/SKILL.md">skill instructions</a>
+cover authorization, network restrictions and how to check receipts.</p>
 </section>
 </section>
 
@@ -506,7 +454,6 @@ safeguards.</p>
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#try-a-swap-preview">Try a swap preview</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#connect-an-agent">Connect an agent</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#json-examples">JSON examples</a></li>
 </ul>
   </nav></div>
 

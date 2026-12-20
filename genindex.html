@@ -298,6 +298,7 @@
  | <a href="#M"><strong>M</strong></a>
  | <a href="#N"><strong>N</strong></a>
  | <a href="#P"><strong>P</strong></a>
+ | <a href="#Q"><strong>Q</strong></a>
  | <a href="#R"><strong>R</strong></a>
  | <a href="#S"><strong>S</strong></a>
  | <a href="#T"><strong>T</strong></a>
@@ -309,12 +310,68 @@
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li>
+    --allow-mainnet
+
+      <ul>
+        <li><a href="cli.html#cmdoption-unipy-approve-allow-mainnet">unipy-approve command line option</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-swap-allow-mainnet">unipy-swap command line option</a>
+</li>
+      </ul></li>
+      <li>
+    --amount
+
+      <ul>
+        <li><a href="cli.html#cmdoption-unipy-price-amount">unipy-price command line option</a>
+</li>
+      </ul></li>
+      <li>
+    --base-units
+
+      <ul>
+        <li><a href="cli.html#cmdoption-unipy-price-base-units">unipy-price command line option</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-quote-base-units">unipy-quote command line option</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-swap-base-units">unipy-swap command line option</a>
+</li>
+      </ul></li>
+      <li>
+    --broadcast
+
+      <ul>
+        <li><a href="cli.html#cmdoption-unipy-approve-broadcast">unipy-approve command line option</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-swap-broadcast">unipy-swap command line option</a>
+</li>
+      </ul></li>
+      <li>
+    --confirm
+
+      <ul>
+        <li><a href="cli.html#cmdoption-unipy-swap-confirm">unipy-swap command line option</a>
+</li>
+      </ul></li>
+      <li>
     --fee
 
       <ul>
         <li><a href="cli.html#cmdoption-unipy-price-fee">unipy-price command line option</a>
 </li>
+        <li><a href="cli.html#cmdoption-unipy-quote-fee">unipy-quote command line option</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-swap-fee">unipy-swap command line option</a>
+</li>
       </ul></li>
+      <li>
+    --json
+
+      <ul>
+        <li><a href="cli.html#cmdoption-unipy-json">unipy command line option</a>
+</li>
+      </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li>
     --metadata
 
@@ -336,8 +393,22 @@
         <li><a href="cli.html#cmdoption-unipy-price-raw">unipy-price command line option</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
+      <li>
+    --slippage
+
+      <ul>
+        <li><a href="cli.html#cmdoption-unipy-swap-slippage">unipy-swap command line option</a>
+</li>
+      </ul></li>
+      <li>
+    --tick-spacing
+
+      <ul>
+        <li><a href="cli.html#cmdoption-unipy-quote-tick-spacing">unipy-quote command line option</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-swap-tick-spacing">unipy-swap command line option</a>
+</li>
+      </ul></li>
       <li>
     --verbose
 
@@ -357,6 +428,13 @@
 
       <ul>
         <li><a href="cli.html#cmdoption-unipy-v">unipy command line option</a>
+</li>
+      </ul></li>
+      <li>
+    [AMOUNT]
+
+      <ul>
+        <li><a href="cli.html#cmdoption-unipy-price-arg-AMOUNT">unipy-price command line option</a>
 </li>
       </ul></li>
   </ul></td>
@@ -535,6 +613,8 @@
       </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#uniswap.find_route">find_route() (in module uniswap)</a>
+</li>
       <li><a href="api.html#uniswap.AsyncUniswap.find_tick_from_bitmap">find_tick_from_bitmap() (uniswap.AsyncUniswap method)</a>
 
       <ul>
@@ -1431,6 +1511,21 @@
   </ul></td>
 </tr></table>
 
+<h2 id="Q">Q</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li>
+    QTY
+
+      <ul>
+        <li><a href="cli.html#cmdoption-unipy-quote-arg-QTY">unipy-quote command line option</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-swap-arg-QTY">unipy-swap command line option</a>
+</li>
+      </ul></li>
+  </ul></td>
+</tr></table>
+
 <h2 id="R">R</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
@@ -1466,6 +1561,8 @@
         <li><a href="api.html#uniswap.Uniswap4.reserves_lens_get_tvl_paged">(uniswap.Uniswap4 method)</a>
 </li>
       </ul></li>
+      <li><a href="api.html#uniswap.RouteQuote">RouteQuote (class in uniswap)</a>
+</li>
   </ul></td>
 </tr></table>
 
@@ -1558,6 +1655,8 @@
         <li><a href="api.html#uniswap.Uniswap4.stateview_get_tick_pool_info">(uniswap.Uniswap4 method)</a>
 </li>
       </ul></li>
+      <li><a href="api.html#uniswap.RouteQuote.swap_kwargs">swap_kwargs() (uniswap.RouteQuote method)</a>
+</li>
       <li><a href="api.html#uniswap.types.SwapParams">SwapParams (class in uniswap.types)</a>
 </li>
       <li><a href="api.html#uniswap.token.BaseToken.symbol">symbol (uniswap.token.BaseToken attribute)</a>
@@ -1576,6 +1675,10 @@
     TOKEN
 
       <ul>
+        <li><a href="cli.html#cmdoption-unipy-approve-arg-TOKEN">unipy-approve command line option</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-balance-arg-TOKEN">unipy-balance command line option</a>
+</li>
         <li><a href="cli.html#cmdoption-unipy-token-arg-TOKEN">unipy-token command line option</a>
 </li>
       </ul></li>
@@ -1585,12 +1688,20 @@
       <ul>
         <li><a href="cli.html#cmdoption-unipy-price-arg-TOKEN_IN">unipy-price command line option</a>
 </li>
+        <li><a href="cli.html#cmdoption-unipy-quote-arg-TOKEN_IN">unipy-quote command line option</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-swap-arg-TOKEN_IN">unipy-swap command line option</a>
+</li>
       </ul></li>
       <li>
     TOKEN_OUT
 
       <ul>
         <li><a href="cli.html#cmdoption-unipy-price-arg-TOKEN_OUT">unipy-price command line option</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-quote-arg-TOKEN_OUT">unipy-quote command line option</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-swap-arg-TOKEN_OUT">unipy-swap command line option</a>
 </li>
       </ul></li>
       <li><a href="api.html#uniswap.AsyncUniswap4.token_to_token_swap_exact_input">token_to_token_swap_exact_input() (uniswap.AsyncUniswap4 method)</a>
@@ -1599,6 +1710,8 @@
         <li><a href="api.html#uniswap.Uniswap4.token_to_token_swap_exact_input">(uniswap.Uniswap4 method)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api.html#uniswap.AsyncUniswap4.token_to_token_swap_exact_output">token_to_token_swap_exact_output() (uniswap.AsyncUniswap4 method)</a>
 
       <ul>
@@ -1611,8 +1724,6 @@
         <li><a href="api.html#uniswap.Uniswap4.token_to_token_swap_input">(uniswap.Uniswap4 method)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api.html#uniswap.AsyncUniswap4.token_to_token_swap_input_v2">token_to_token_swap_input_v2() (uniswap.AsyncUniswap4 method)</a>
 
       <ul>
@@ -1653,6 +1764,8 @@
     unipy command line option
 
       <ul>
+        <li><a href="cli.html#cmdoption-unipy-json">--json</a>
+</li>
         <li><a href="cli.html#cmdoption-unipy-v">--verbose</a>
 </li>
         <li><a href="cli.html#cmdoption-unipy-version">--version</a>
@@ -1661,20 +1774,88 @@
 </li>
       </ul></li>
       <li>
+    unipy-approve command line option
+
+      <ul>
+        <li><a href="cli.html#cmdoption-unipy-approve-allow-mainnet">--allow-mainnet</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-approve-broadcast">--broadcast</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-approve-arg-TOKEN">TOKEN</a>
+</li>
+      </ul></li>
+      <li>
+    unipy-balance command line option
+
+      <ul>
+        <li><a href="cli.html#cmdoption-unipy-balance-arg-TOKEN">TOKEN</a>
+</li>
+      </ul></li>
+      <li>
     unipy-price command line option
 
       <ul>
+        <li><a href="cli.html#cmdoption-unipy-price-amount">--amount</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-price-base-units">--base-units</a>
+</li>
         <li><a href="cli.html#cmdoption-unipy-price-fee">--fee</a>
 </li>
         <li><a href="cli.html#cmdoption-unipy-price-quantity">--quantity</a>
 </li>
         <li><a href="cli.html#cmdoption-unipy-price-raw">--raw</a>
 </li>
+        <li><a href="cli.html#cmdoption-unipy-price-arg-AMOUNT">[AMOUNT]</a>
+</li>
         <li><a href="cli.html#cmdoption-unipy-price-arg-TOKEN_IN">TOKEN_IN</a>
 </li>
         <li><a href="cli.html#cmdoption-unipy-price-arg-TOKEN_OUT">TOKEN_OUT</a>
 </li>
       </ul></li>
+      <li>
+    unipy-quote command line option
+
+      <ul>
+        <li><a href="cli.html#cmdoption-unipy-quote-base-units">--base-units</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-quote-fee">--fee</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-quote-tick-spacing">--tick-spacing</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-quote-arg-QTY">QTY</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-quote-arg-TOKEN_IN">TOKEN_IN</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-quote-arg-TOKEN_OUT">TOKEN_OUT</a>
+</li>
+      </ul></li>
+      <li>
+    unipy-swap command line option
+
+      <ul>
+        <li><a href="cli.html#cmdoption-unipy-swap-allow-mainnet">--allow-mainnet</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-swap-base-units">--base-units</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-swap-broadcast">--broadcast</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-swap-confirm">--confirm</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-swap-fee">--fee</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-swap-slippage">--slippage</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-swap-tick-spacing">--tick-spacing</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-swap-arg-QTY">QTY</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-swap-arg-TOKEN_IN">TOKEN_IN</a>
+</li>
+        <li><a href="cli.html#cmdoption-unipy-swap-arg-TOKEN_OUT">TOKEN_OUT</a>
+</li>
+      </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li>
     unipy-token command line option
 
@@ -1696,8 +1877,6 @@
         <li><a href="api.html#module-uniswap">module</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api.html#uniswap.Uniswap">Uniswap (class in uniswap)</a>
 </li>
       <li>
