@@ -1,0 +1,209 @@
+{
+  "snapshot_at": "2026-12-26T12:44:51.505353+00:00",
+  "repo": "uniswap-python/uniswap-python",
+  "package": "uniswap-python",
+  "github": {
+    "stars": 1014,
+    "forks": 377,
+    "watchers": 21,
+    "open_issues": 69
+  },
+  "github_traffic": {
+    "clones_14d": 3823,
+    "unique_cloners_14d": 980,
+    "views_14d": 1025,
+    "unique_visitors_14d": 484,
+    "clones_daily": [
+      {
+        "date": "2026-12-12",
+        "count": 1104,
+        "uniques": 181
+      },
+      {
+        "date": "2026-12-13",
+        "count": 239,
+        "uniques": 58
+      },
+      {
+        "date": "2026-12-14",
+        "count": 132,
+        "uniques": 52
+      },
+      {
+        "date": "2026-12-15",
+        "count": 134,
+        "uniques": 84
+      },
+      {
+        "date": "2026-12-16",
+        "count": 173,
+        "uniques": 78
+      },
+      {
+        "date": "2026-12-17",
+        "count": 432,
+        "uniques": 106
+      },
+      {
+        "date": "2026-12-18",
+        "count": 558,
+        "uniques": 138
+      },
+      {
+        "date": "2026-12-19",
+        "count": 249,
+        "uniques": 88
+      },
+      {
+        "date": "2026-12-20",
+        "count": 220,
+        "uniques": 90
+      },
+      {
+        "date": "2026-12-21",
+        "count": 156,
+        "uniques": 65
+      },
+      {
+        "date": "2026-12-22",
+        "count": 121,
+        "uniques": 68
+      },
+      {
+        "date": "2026-12-23",
+        "count": 132,
+        "uniques": 80
+      },
+      {
+        "date": "2026-12-24",
+        "count": 81,
+        "uniques": 61
+      },
+      {
+        "date": "2026-12-25",
+        "count": 92,
+        "uniques": 64
+      }
+    ],
+    "views_daily": [
+      {
+        "date": "2026-12-12",
+        "count": 169,
+        "uniques": 31
+      },
+      {
+        "date": "2026-12-13",
+        "count": 214,
+        "uniques": 59
+      },
+      {
+        "date": "2026-12-14",
+        "count": 119,
+        "uniques": 33
+      },
+      {
+        "date": "2026-12-15",
+        "count": 23,
+        "uniques": 23
+      },
+      {
+        "date": "2026-12-16",
+        "count": 17,
+        "uniques": 17
+      },
+      {
+        "date": "2026-12-17",
+        "count": 56,
+        "uniques": 32
+      },
+      {
+        "date": "2026-12-18",
+        "count": 80,
+        "uniques": 53
+      },
+      {
+        "date": "2026-12-19",
+        "count": 60,
+        "uniques": 56
+      },
+      {
+        "date": "2026-12-20",
+        "count": 21,
+        "uniques": 21
+      },
+      {
+        "date": "2026-12-21",
+        "count": 27,
+        "uniques": 19
+      },
+      {
+        "date": "2026-12-22",
+        "count": 142,
+        "uniques": 117
+      },
+      {
+        "date": "2026-12-23",
+        "count": 19,
+        "uniques": 18
+      },
+      {
+        "date": "2026-12-24",
+        "count": 27,
+        "uniques": 26
+      },
+      {
+        "date": "2026-12-25",
+        "count": 51,
+        "uniques": 43
+      }
+    ]
+  },
+  "pypi": {
+    "downloads_last_day": 142,
+    "downloads_last_week": 838,
+    "downloads_last_month": 17048,
+    "version_split_note": "Per-version counts require BigQuery (pypistats.org does not expose them). To check v4 pickup specifically, compare release-date-filtered BigQuery results."
+  },
+  "pypi_versions": [
+    {
+      "version": "0.9.2",
+      "released": "2026-12-19T10:00:15"
+    },
+    {
+      "version": "0.9.1",
+      "released": "2026-12-18T17:20:30"
+    },
+    {
+      "version": "0.9.0",
+      "released": "2026-12-17T19:01:00"
+    },
+    {
+      "version": "0.8.0",
+      "released": "2026-08-03T09:45:06"
+    },
+    {
+      "version": "0.7.1",
+      "released": "2023-09-09T12:22:42"
+    },
+    {
+      "version": "0.7.0",
+      "released": "2023-03-30T13:21:25"
+    },
+    {
+      "version": "0.6.2",
+      "released": "2022-11-08T13:36:42"
+    },
+    {
+      "version": "0.6.1",
+      "released": "2022-10-18T12:25:29"
+    },
+    {
+      "version": "0.6.0",
+      "released": "2022-08-29T10:03:46"
+    },
+    {
+      "version": "0.5.5",
+      "released": "2022-01-03T09:02:11"
+    }
+  ]
+}
