@@ -334,7 +334,7 @@ def quoter_tests():
     )
     test_result_alt = str(
         uniV4_test.get_price_output(
-            test_USDC, test_ETH, test_volume * test_d1, route=test_path_1hop
+            test_ETH, test_USDC, test_volume * test_d1, route=test_path_1hop
         )
         / test_d0
     )
@@ -360,7 +360,7 @@ def quoter_tests():
     )
     test_result_alt = str(
         uniV4_test.get_price_output(
-            test_ETH, test_USDC, test_volume * test_d0, route=test_path_1hop
+            test_USDC, test_ETH, test_volume * test_d0, route=test_path_1hop
         )
         / test_d1
     )
@@ -388,7 +388,7 @@ def quoter_tests():
     )
     test_result_alt = str(
         uniV4_test.get_price_output(
-            test_ETH, test_USDT, test_volume * test_d0, route=reversed_test_path_2hop
+            test_USDT, test_ETH, test_volume * test_d0, route=reversed_test_path_2hop
         )
         / test_d2
     )
