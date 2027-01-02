@@ -53,6 +53,7 @@ from .util import (
     default_tick_range,
     encode_sqrt_ratioX96,
     encode_v3_path,
+    get_min_tick,
     is_same_address,
     nearest_tick,
     realised_fee_percentage,
@@ -1576,8 +1577,8 @@ class AsyncUniswap:
         :param fee: Fee tier of the pool.
         """
         compressed_tick = wordPos << 8
-        _tick = compressed_tick * tick_spacing
-        min_tick_in_word = nearest_tick(_tick, fee)
+        # The lowest word starts below the lowest usable tick, so this may be out of bounds
+        min_tick_in_word = compressed_tick * tick_spacing
         max_tick_in_word = min_tick_in_word + (len(bitmap) * tick_spacing)
         return max_tick_in_word
 
@@ -1586,15 +1587,15 @@ class AsyncUniswap:
         self, wordPos: int, tick_spacing: int, fee: int
     ) -> int:
         """
-        Lower bound of the ticks covered by a tickBitmap word.
+        Lower bound of the usable ticks covered by a tickBitmap word.
 
         :param wordPos: Index of the word in the pool's ``tickBitmap``.
         :param tick_spacing: Tick spacing of the pool.
         :param fee: Fee tier of the pool.
         """
         compressed_tick = wordPos << 8
-        _tick = compressed_tick * tick_spacing
-        min_tick_in_word = nearest_tick(_tick, fee)
+        # The lowest word starts below the lowest usable tick
+        min_tick_in_word = max(compressed_tick * tick_spacing, get_min_tick(fee))
         return min_tick_in_word
 
     # Find min or max tick in initialized tick range using the tickBitmap
@@ -1638,7 +1639,7 @@ class AsyncUniswap:
         #
         # Since wordPos (int16 index of tickBitmap mapping) are calculated by (tick/tickspacing) >> 8, deriving tick from wordPos
         # is done by (wordPos << 8)*tickSpacing. This however does not find the precise tick (only a possible tick that could map to that bitmap sub-array, or word),
-        # thus we must calculate the nearest viable tick depending on the tick_spacing of the pool using nearest_tick().
+        # thus we use the first tick of the word, raised to the lowest usable tick when searching for the minimum tick.
         # If searching for the maximum tick, we must then add-back len(bitmap)*tick_spacing as each bit in the bitmap should correspond to a tick.
 
         for wordPos in range(min_wordPos, max_wordPos, step):
