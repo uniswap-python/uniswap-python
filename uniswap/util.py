@@ -123,7 +123,7 @@ def encode_sqrt_ratioX96(amount_0: int, amount_1: int) -> int:
     numerator = amount_1 << 192
     denominator = amount_0
     ratioX192 = numerator // denominator
-    return int(math.sqrt(ratioX192))
+    return math.isqrt(ratioX192)
 
 
 def decode_sqrt_ratioX96(sqrtPriceX96: int) -> float:
